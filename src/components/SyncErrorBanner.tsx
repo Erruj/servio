@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import type { EmailConnection } from '@/hooks/useEmailConnections';
 
@@ -17,6 +18,7 @@ interface SyncErrorBannerProps {
  */
 export function SyncErrorBanner({ connections, className, onRetry }: SyncErrorBannerProps) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const broken = connections.filter((c) => c.is_active && c.sync_error);
   if (broken.length === 0) return null;
@@ -38,16 +40,15 @@ export function SyncErrorBanner({ connections, className, onRetry }: SyncErrorBa
           <div className="space-y-1">
             {broken.map((c) => (
               <p key={c.id} className="text-foreground">
-                We konden je mailbox <span className="font-medium">{c.email_address}</span> sinds{' '}
-                {c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('nl-NL') : 'het koppelen'} niet bijwerken.
-                <span className="block text-muted-foreground">{c.sync_error}</span>
+                <span className="font-medium">{c.email_address}</span>
+                <span className="block text-muted-foreground">{t('syncBanner.message')}</span>
               </p>
             ))}
           </div>
         </div>
         <Button size="sm" variant="outline" className="min-h-[44px] shrink-0 gap-2" onClick={handleRetry} disabled={busy}>
           <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
-          Opnieuw proberen
+          {t('syncBanner.retry')}
         </Button>
       </div>
     </div>

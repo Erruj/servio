@@ -1,3 +1,4 @@
+import { chunkIds } from "./message-state.ts";
 import {processVacationReplies} from '../_shared/mail-vacation.ts';
 import {suppressAutomaticReply} from '../_shared/vacation-rules.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -112,14 +113,19 @@ async function fetchGmailMessages(accessToken: string, options: GmailFetchOption
 
 // ─── Outlook Fetch ───────────────────────────────────────────────────────
 
-async function fetchOutlookMessages(accessToken: string, maxResults = 50) {
-  const response = await fetch(
-    `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=${maxResults}&$orderby=receivedDateTime desc&$select=${OUTLOOK_MESSAGE_FIELDS}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  if (!response.ok) throw new Error(`Outlook API error [${response.status}]: ${await response.text()}`);
-  const data = await response.json();
-  return data.value || [];
+async function fetchOutlookMessages(accessToken: string, maxResults = 50, since?: string) {
+  const filter = since ? `&$filter=receivedDateTime ge ${since}` : "";
+  let url: string | null =
+    `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=${Math.min(maxResults, 100)}&$orderby=receivedDateTime desc&$select=${OUTLOOK_MESSAGE_FIELDS}${filter}`;
+  const all: any[] = [];
+  while (url && all.length < maxResults) {
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!response.ok) throw new Error(`Outlook API error [${response.status}]: ${await response.text()}`);
+    const data = await response.json();
+    all.push(...(data.value || []));
+    url = data["@odata.nextLink"] || null;
+  }
+  return all.slice(0, maxResults);
 }
 
 // ─── Gmail/Outlook Parsers ───────────────────────────────────────────────
@@ -615,13 +621,17 @@ async function persistMessages(
 
   const externalIds = [...new Set(messages.map((m) => m.external_id).filter(Boolean))];
 
-  const { data: existingRows, error: existingError } = await supabase
-    .from("emails")
-    .select("id, external_id, is_read, inbox_returned_at")
-    .eq("connection_id", connection.id)
-    .in("external_id", externalIds);
-
-  if (existingError) throw new Error(`Failed to lookup existing emails: ${existingError.message}`);
+  // Provider IDs (vooral Graph) zijn lang; één .in()-lijst maakt de URL te lang. Zoek daarom in batches.
+  const existingRows: any[] = [];
+  for (const ids of chunkIds(externalIds)) {
+    const { data, error: existingError } = await supabase
+      .from("emails")
+      .select("id, external_id, is_read, inbox_returned_at")
+      .eq("connection_id", connection.id)
+      .in("external_id", ids);
+    if (existingError) throw new Error(`Failed to lookup existing emails: ${existingError.message}`);
+    existingRows.push(...(data || []));
+  }
 
   const existingByExternalId = new Map((existingRows || []).map((row: any) => [row.external_id, row]));
 
@@ -963,7 +973,9 @@ serve(async (req) => {
           } else {
             const maxResults = connection.last_sync_at && !forceFullSync ? INCREMENTAL_SYNC_LIMIT : INITIAL_SYNC_LIMIT;
             console.log(`[sync-emails] Outlook fetch | max=${maxResults}`);
-            const rawMessages = await fetchOutlookMessages(accessToken, maxResults);
+            const initial = !connection.last_sync_at || forceFullSync;
+            const since = initial ? new Date(Date.now() - 30 * 86400000).toISOString() : undefined;
+            const rawMessages = await fetchOutlookMessages(accessToken, maxResults, since);
             messages = rawMessages.map(parseOutlookMessage);
           }
         } else if (connection.provider === "imap") {

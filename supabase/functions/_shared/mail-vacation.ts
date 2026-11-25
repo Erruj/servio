@@ -5,8 +5,8 @@ export async function processVacationReplies(db:any,connection:any,externalIds:s
  if(!['imap','outlook'].includes(connection.provider)||!externalIds.length)return;
  const {data:p,error:pError}=await db.from('mailbox_preferences').select('*').eq('user_id',connection.user_id).eq('connection_id',connection.id).maybeSingle();
  if(pError||!p?.vacation_enabled||Date.now()<Date.parse(p.vacation_start)||Date.now()>=Date.parse(p.vacation_end))return;
- const {data:mails,error}=await db.from('emails').select('*').eq('user_id',connection.user_id).eq('connection_id',connection.id).in('external_id',externalIds).eq('folder','inbox');if(error)throw error;
- for(const mail of mails||[]){
+ const mails:any[]=[];for(let i=0;i<externalIds.length;i+=40){const {data,error}=await db.from('emails').select('*').eq('user_id',connection.user_id).eq('connection_id',connection.id).in('external_id',externalIds.slice(i,i+40)).eq('folder','inbox');if(error)throw error;mails.push(...(data||[]));}
+ for(const mail of mails){
  if(!vacationEligible(mail,[connection.email_address]))continue;
  // Resolve credentials before claiming. A claimed or uncertain send never retries automatically.
  let password:string|undefined,token:string|undefined;

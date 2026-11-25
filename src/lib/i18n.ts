@@ -7,6 +7,7 @@ import { registerMailActionTranslations } from './i18n-mail-actions';
 import { registerComposeTranslations } from './i18n-compose';
 import { registerInboxControlTranslations } from './i18n-inbox-controls';
 import { registerMailReminderTranslations } from './i18n-mail-reminders';
+import { registerSyncBannerTranslations } from './i18n-sync-banner';
 import { registerMailSenderTranslations } from './i18n-mail-senders';
 import { registerMailSearchTranslations } from './i18n-mail-search';
 
@@ -3727,6 +3728,7 @@ registerMailActionTranslations(i18n);
 registerComposeTranslations(i18n);
 registerInboxControlTranslations(i18n);
 registerMailReminderTranslations(i18n);
+registerSyncBannerTranslations(i18n);
 registerMailSenderTranslations(i18n);
 registerMailSearchTranslations(i18n);
 registerMailPreferenceTranslations(i18n);

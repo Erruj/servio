@@ -33,3 +33,9 @@ export function mailboxUpdate(record: Record<string, unknown>, preserveReminderU
   if (preserveReminderUnread) delete update.is_read;
   return update;
 }
+/** Lange provider-ID's (Graph) in kleine porties, zodat een .in()-lookup de URL-limiet niet raakt. */
+export function chunkIds<T>(ids: T[], size = 40): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
+}
