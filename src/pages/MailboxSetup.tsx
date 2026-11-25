@@ -254,7 +254,7 @@ const MailboxSetup = () => {
                           {connection.is_active && connection.sync_error && (
                             <div className="flex items-center mt-1 text-sm text-destructive">
                               <AlertCircle className="h-3 w-3 mr-1" />
-                              {connection.sync_error}
+                              {t('syncBanner.message')}
                             </div>
                           )}
                           {!connection.is_active && (
