@@ -24,6 +24,7 @@ export type Database = {
           tone: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           corrected_reply: string
           created_at?: string | null
@@ -62,6 +63,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           created_at?: string | null
@@ -90,6 +92,7 @@ export type Database = {
           paused_reason: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           job_name: string
           locked_until?: string | null
@@ -119,6 +122,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_url?: string | null
           created_at?: string
@@ -156,6 +160,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string | null
@@ -186,6 +191,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -212,6 +218,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string | null
@@ -240,6 +247,7 @@ export type Database = {
           message: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -264,6 +272,7 @@ export type Database = {
           last_success_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           job_name: string
           last_error?: string | null
@@ -297,6 +306,7 @@ export type Database = {
           user_id: string
           vat_number: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -345,6 +355,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_key_points?: Json | null
           ai_risks?: Json | null
@@ -387,6 +398,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           corrected_category: string
           correction_count?: number
@@ -437,6 +449,7 @@ export type Database = {
           use_ssl: boolean | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_token?: string | null
           created_at?: string
@@ -487,6 +500,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           mode?: string
           updated_at?: string
@@ -506,6 +520,7 @@ export type Database = {
           sender_email: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -525,7 +540,7 @@ export type Database = {
           ai_category: string | null
           ai_classified_at: string | null
           ai_urgency: string | null
-          attachment_metadata: Json
+          attachment_metadata: NonNullable<Json>
           auto_reply_suppressed: boolean
           body_html: string | null
           body_text: string | null
@@ -569,11 +584,12 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_category?: string | null
           ai_classified_at?: string | null
           ai_urgency?: string | null
-          attachment_metadata?: Json
+          attachment_metadata?: NonNullable<Json>
           auto_reply_suppressed?: boolean
           body_html?: string | null
           body_text?: string | null
@@ -621,7 +637,7 @@ export type Database = {
           ai_category?: string | null
           ai_classified_at?: string | null
           ai_urgency?: string | null
-          attachment_metadata?: Json
+          attachment_metadata?: NonNullable<Json>
           auto_reply_suppressed?: boolean
           body_html?: string | null
           body_text?: string | null
@@ -701,6 +717,7 @@ export type Database = {
           user_id: string
           vat_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           ai_summary?: string | null
           amount?: number | null
@@ -767,6 +784,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_key: string
           created_at?: string
@@ -809,6 +827,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_connection_id?: string | null
@@ -835,6 +854,7 @@ export type Database = {
           user_id: string
           view: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -861,6 +881,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           undo_seconds?: number
           updated_at?: string
@@ -879,6 +900,7 @@ export type Database = {
           callback_url: string
           singleton: boolean
         }
+        ComputedFields: never
         Insert: {
           apikey: string
           callback_url: string
@@ -900,6 +922,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           audit_id: string
           created_at?: string
@@ -931,6 +954,7 @@ export type Database = {
           vacation_start: string | null
           vacation_text: string
         }
+        ComputedFields: never
         Insert: {
           connection_id: string
           created_at?: string
@@ -985,6 +1009,7 @@ export type Database = {
           updated_at: string
           vat_number: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           company_name?: string | null
@@ -1023,6 +1048,7 @@ export type Database = {
           unit_price: number
           vat_rate: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -1071,6 +1097,7 @@ export type Database = {
           valid_until: string | null
           vat_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id?: string | null
@@ -1125,6 +1152,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_summary?: string | null
           amount?: number | null
@@ -1164,6 +1192,7 @@ export type Database = {
           user_id: string
           vat_number: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1198,6 +1227,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           token: string
         }
+        ComputedFields: never
         Insert: {
           accepted?: boolean | null
           created_at?: string | null
@@ -1234,6 +1264,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           category?: string
@@ -1274,6 +1305,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           billable?: boolean | null
           created_at?: string
@@ -1326,6 +1358,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: Database["public"]["Enums"]["transaction_category"]
@@ -1360,6 +1393,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_call_count?: number
           created_at?: string | null
@@ -1388,6 +1422,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1440,6 +1475,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           ai_custom_personality?: string | null
@@ -1531,6 +1567,7 @@ export type Database = {
           use_ssl: boolean | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email_address?: string | null
@@ -1571,7 +1608,7 @@ export type Database = {
         Args: { _job: string; _seconds: number }
         Returns: boolean
       }
-      choose_free_plan: { Args: never; Returns: undefined }
+      choose_free_plan: { Args: Record<PropertyKey, never>; Returns: undefined }
       claim_vacation_reply: {
         Args: { _connection_id: string; _email_id: string; _user_id: string }
         Returns: string
@@ -1581,9 +1618,12 @@ export type Database = {
         Returns: boolean
       }
       cron_secret_matches: { Args: { _provided: string }; Returns: boolean }
-      current_organization_id: { Args: never; Returns: string }
+      current_organization_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_cron_health: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           job_name: string
@@ -1594,14 +1634,14 @@ export type Database = {
           schedule: string
         }[]
       }
-      get_dashboard_stats: { Args: never; Returns: Json }
+      get_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_mail_folder_counts: {
         Args: { _connection_id?: string }
         Returns: Json
       }
-      get_onboarding_status: { Args: never; Returns: Json }
+      get_onboarding_status: { Args: Record<PropertyKey, never>; Returns: Json }
       get_team_members: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           full_name: string
@@ -1629,13 +1669,25 @@ export type Database = {
       }
       mail_reply_matches: {
         Args: {
-          r: Database["public"]["Tables"]["emails"]["Row"]
-          s: Database["public"]["Tables"]["emails"]["Row"]
+          r: Omit<
+            Database["public"]["Tables"]["emails"]["Row"],
+            Database["public"]["Tables"]["emails"]["ComputedFields"]
+          >
+          s: Omit<
+            Database["public"]["Tables"]["emails"]["Row"],
+            Database["public"]["Tables"]["emails"]["ComputedFields"]
+          >
         }
         Returns: boolean
       }
-      process_mail_reminders: { Args: never; Returns: undefined }
-      refresh_mail_send_job: { Args: never; Returns: undefined }
+      process_mail_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      refresh_mail_send_job: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       search_mail: {
         Args: {
           _connection_id?: string
@@ -1648,7 +1700,7 @@ export type Database = {
           ai_category: string | null
           ai_classified_at: string | null
           ai_urgency: string | null
-          attachment_metadata: Json
+          attachment_metadata: NonNullable<Json>
           auto_reply_suppressed: boolean
           body_html: string | null
           body_text: string | null
