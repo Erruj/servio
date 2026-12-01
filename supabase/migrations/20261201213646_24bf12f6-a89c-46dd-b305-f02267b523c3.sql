@@ -1,0 +1,1 @@
+ALTER TABLE public.email_connections ADD COLUMN IF NOT EXISTS consecutive_failures integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS first_failure_at timestamptz;

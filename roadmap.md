@@ -72,8 +72,10 @@
 - [x] Vastgelopen verzending herstelbaar (2-min lock-timeout → Concepten als mislukt) en mail 60247bfd hersteld
 - [x] Geen leveranciers-/modelnaam in AI-toast
 - [ ] Outlook echte internetMessageId opslaan; thread_id/References bij elk antwoord
-- [ ] Tijdelijke fouten deactiveren mailbox niet (consecutive_failures, 24u-regel, mail + banner)
+- [x] Tijdelijke fouten deactiveren mailbox niet (consecutive_failures, 24u-regel)
+- [ ] Mail + banner 'Opnieuw verbinden' bij uitschakeling; uurlijkse herpoging inactieve mailboxen
 - [ ] Inbox paginering voorbij 200 + echt totaal in kop
 - [ ] Classificatie: backfill, sent/drafts overslaan, eenmalig
 - [ ] Kleinere punten (send_status inkomend, factuurmelding, generate-reply prompt, handtekening, factuurimport IMAP/Outlook, usage_tracking)
+## Checkup deel 2 (administratie) — wacht op deel 1
 ## Checkup deel 3 — wacht op deel 1 en 2

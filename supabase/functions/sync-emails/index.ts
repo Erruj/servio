@@ -1,3 +1,4 @@
+import { shouldDeactivateConnection } from "./failure-policy.ts";
 import { chunkIds } from "./message-state.ts";
 import {processVacationReplies} from '../_shared/mail-vacation.ts';
 import {suppressAutomaticReply} from '../_shared/vacation-rules.ts';
@@ -1041,7 +1042,7 @@ serve(async (req) => {
 
         await supabase
           .from("email_connections")
-          .update({ last_sync_at: new Date().toISOString(), sync_error: null, is_active: true })
+          .update({ last_sync_at: new Date().toISOString(), sync_error: null, is_active: true, consecutive_failures: 0, first_failure_at: null })
           .eq("id", connection.id);
 
         console.log(`[sync-emails] Success for ${connection.email_address}: fetched=${messages.length}, inserted=${insertedCount}, updated=${updatedCount}`);
@@ -1055,12 +1056,14 @@ serve(async (req) => {
         });
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Unknown sync error";
-        const shouldDeactivate = /refresh|invalid_grant|unauthorized|reconnect|token|LOGIN|authentication|credentials/i.test(errorMessage);
+        const firstFailureAt = (connection as { first_failure_at?: string | null }).first_failure_at || new Date().toISOString();
+        const failures = ((connection as { consecutive_failures?: number }).consecutive_failures || 0) + 1;
+        const shouldDeactivate = shouldDeactivateConnection(errorMessage, firstFailureAt);
 
         console.error(`[sync-emails] Sync error for ${connection.email_address}:`, errorMessage);
         await supabase
           .from("email_connections")
-          .update({ sync_error: errorMessage, is_active: shouldDeactivate ? false : connection.is_active })
+          .update({ sync_error: errorMessage, is_active: shouldDeactivate ? false : connection.is_active, consecutive_failures: failures, first_failure_at: firstFailureAt })
           .eq("id", connection.id);
 
         results.push({ connection_id: connection.id, status: "error", error: errorMessage });

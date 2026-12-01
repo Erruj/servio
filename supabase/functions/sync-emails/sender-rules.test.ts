@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {newSenderMail,unsubscribeHeaders} from './sender-rules';
+import {newSenderMail,unsubscribeHeaders} from './sender-rules.ts';
 test('sync reads both unsubscribe headers case-insensitively',()=>{
  expect(unsubscribeHeaders([{name:'List-Unsubscribe',value:'<https://news.example.com/unsubscribe>'},{name:'LIST-UNSUBSCRIBE-POST',value:'List-Unsubscribe=One-Click'}])).toEqual({list_unsubscribe:'<https://news.example.com/unsubscribe>',list_unsubscribe_post:'List-Unsubscribe=One-Click'});
 });

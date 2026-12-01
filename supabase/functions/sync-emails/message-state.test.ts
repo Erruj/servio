@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mailboxUpdate, OUTLOOK_MESSAGE_FIELDS, parseOutlookMessage } from "./message-state";
+import { mailboxUpdate, OUTLOOK_MESSAGE_FIELDS, parseOutlookMessage } from "./message-state.ts";
 
 describe("mail sync state", () => {
   test("returned snoozes and follow-ups remain unread across sync until opened", () => {

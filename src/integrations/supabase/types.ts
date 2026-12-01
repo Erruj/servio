@@ -430,9 +430,11 @@ export type Database = {
       email_connections: {
         Row: {
           access_token: string | null
+          consecutive_failures: number
           created_at: string
           email_address: string
           encrypted_password: string | null
+          first_failure_at: string | null
           id: string
           imap_host: string | null
           imap_port: number | null
@@ -452,9 +454,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           access_token?: string | null
+          consecutive_failures?: number
           created_at?: string
           email_address: string
           encrypted_password?: string | null
+          first_failure_at?: string | null
           id?: string
           imap_host?: string | null
           imap_port?: number | null
@@ -473,9 +477,11 @@ export type Database = {
         }
         Update: {
           access_token?: string | null
+          consecutive_failures?: number
           created_at?: string
           email_address?: string
           encrypted_password?: string | null
+          first_failure_at?: string | null
           id?: string
           imap_host?: string | null
           imap_port?: number | null
