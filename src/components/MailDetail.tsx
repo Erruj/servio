@@ -408,10 +408,6 @@ export function MailDetail({ mail: selectedMail, className, actions, connections
       if (result.success && result.variants && result.variants.length > 0) {
         setReply(result.variants[0].content);
         setComposeMode('reply');
-        toast({
-          title: "✅ AI antwoord gegenereerd",
-          description: `Antwoord gegenereerd met ${result.provider} (${result.model})`,
-        });
       } else {
         throw new Error('No variants generated');
       }
