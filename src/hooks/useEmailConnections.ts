@@ -243,14 +243,14 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
         .eq('user_id', user.id), view)
         .order('inbox_returned_at', { ascending: false, nullsFirst: false })
         .order('received_at', { ascending: false })
-        .limit(200);
+        .range(append ? emailsRef.current.length : 0, (append ? emailsRef.current.length + 100 : Math.max(100, emailsRef.current.length)) - 1);
 
       if (error) throw error;
       if(request!==requestRef.current)return;
-      const newEmails = ((data as Email[]) || []).sort(mailInboxOrder);
-      
-      setEmails(newEmails);
-      setSearchError(null);setHasMore(false);
+      const page = (data as Email[]) || [];
+      const requested = append ? 100 : Math.max(100, emailsRef.current.length);
+      setEmails(prev => (append ? [...prev, ...page.filter(e => !prev.some(p => p.id === e.id))] : page).sort(mailInboxOrder));
+      setSearchError(null);setHasMore(page.length === requested);
     } catch (error) {
       console.error('Error fetching emails:', error);
       if(request===requestRef.current){setSearchError(t('mailSearch.error'));if(searchQuery)setEmails([]);}
