@@ -1751,6 +1751,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      refresh_mail_classification_job: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       refresh_mail_send_job: {
         Args: Record<PropertyKey, never>
         Returns: undefined
