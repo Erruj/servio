@@ -549,7 +549,7 @@ const sentimentLabel = (v?: string) => {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="text-[14px]">
-                <SenderCustomer key={mail.id} mail={mail} createRequest={commercial.createRequest} onCreated={commercial.onCreated}/>
+                <SenderCustomer key={mail.id} mail={mail} ownAddresses={connections.map(c=>c.email_address)} createRequest={commercial.createRequest} onCreated={commercial.onCreated}/>
               </div>
               <div className="text-[13px] text-muted-foreground">
                 Aan: <span className="text-foreground/70">{mail.to.join(', ')}</span>
@@ -640,7 +640,7 @@ const sentimentLabel = (v?: string) => {
         </div>
 
         {/* Analysis Section */}
-        {analysis && <div className="space-y-3"><MailCommercialActions actions={commercial}/><SenderCustomer key={`suggest-${mail.id}`} mail={mail} suggestion/><MailAttachmentActions mail={mail} suggestion/></div>}
+        {analysis && <div className="space-y-3"><MailCommercialActions actions={commercial}/><SenderCustomer key={`suggest-${mail.id}`} mail={mail} ownAddresses={connections.map(c=>c.email_address)} suggestion/><MailAttachmentActions mail={mail} suggestion/></div>}
         {isAnalyzing ? (
           <Card className="shadow-card">
             <CardHeader>
@@ -660,7 +660,7 @@ const sentimentLabel = (v?: string) => {
             <Card className="rounded-2xl border-primary/20 bg-card/95 backdrop-blur shadow-elevated">
               <CardContent className="p-4 space-y-3">
                 <MailCommercialActions actions={commercial}/>
-                <SenderCustomer key={`suggest-${mail.id}`} mail={mail} suggestion/>
+                <SenderCustomer key={`suggest-${mail.id}`} mail={mail} ownAddresses={connections.map(c=>c.email_address)} suggestion/>
                 <MailAttachmentActions mail={mail} suggestion/>
                 <div className="flex items-center gap-2 flex-wrap">
                   <Sparkles className="h-4 w-4 text-primary flex-shrink-0" />

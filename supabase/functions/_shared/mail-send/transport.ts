@@ -3,6 +3,7 @@ import MailComposer from "npm:nodemailer@6/lib/mail-composer/index.js";
 import { ImapFlow } from "npm:imapflow@1";
 import { simpleParser } from "npm:mailparser@3";
 import { Buffer } from "node:buffer";
+import { SENT_COPY_TIMEOUT_MS } from './delivery.ts';
 
 export async function decryptPassword(encrypted: string, secret: string) {
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveKey"]);
@@ -11,7 +12,10 @@ export async function decryptPassword(encrypted: string, secret: string) {
   return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},key,bytes.slice(12)));
 }
 export function imapClient(connection: any, password: string) {
-  return new ImapFlow({host:connection.imap_host,port:connection.imap_port || 993,secure:connection.use_ssl !== false,auth:{user:connection.email_address,pass:password},logger:false,connectionTimeout:20000,socketTimeout:30000});
+  const client = new ImapFlow({host:connection.imap_host,port:connection.imap_port || 993,secure:connection.use_ssl !== false,auth:{user:connection.email_address,pass:password},logger:false,connectionTimeout:20000,socketTimeout:30000});
+  // ImapFlow emits transport errors separately from command rejections (including TLS EOF).
+  client.on('error', () => { console.warn('[mail-send] IMAP connection error'); });
+  return client;
 }
 export async function originalImap(connection: any, password: string, original: any) {
   const client = imapClient(connection,password);
@@ -36,21 +40,33 @@ export async function originalImap(connection: any, password: string, original: 
 export async function buildMime(options: any): Promise<Uint8Array> {
   return await new Promise((resolve,reject) => new MailComposer(options).compile().build((error:any,buffer:Uint8Array) => error ? reject(error) : resolve(buffer)));
 }
-export async function sendSmtp(connection: any,password: string, raw: Uint8Array, recipients: string[]) {
+export async function sendSmtp(connection: any,password: string, raw: Uint8Array, recipients: string[], onAccepted?: () => Promise<void>) {
   const transport = nodemailer.createTransport({host:connection.smtp_host,port:connection.smtp_port || 587,secure:connection.smtp_port === 465,requireTLS:connection.smtp_port !== 465,auth:{user:connection.email_address,pass:password},connectionTimeout:20000,socketTimeout:30000,logger:false});
   try {
     const result = await transport.sendMail({envelope:{from:connection.email_address,to:recipients},raw:Buffer.from(raw)});
+    if (!result.accepted?.length) throw new Error('SMTP did not accept any recipients');
+    await onAccepted?.();
     return {rejected:result.rejected || []};
   } finally {transport.close();}
 }
 export async function appendSent(connection:any,password:string,raw:Uint8Array) {
   const client = imapClient(connection,password);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await client.connect();
-    const folders = await client.list();
-    let sent = folders.find((f:any)=>f.specialUse === "\\Sent")?.path || folders.find((f:any)=>/^(sent|sent items|verzonden)$/i.test(f.path))?.path;
-    if (!sent) {sent="Verzonden"; await client.mailboxCreate(sent);}
-    await client.append(sent, Buffer.from(raw), ["\\Seen"], new Date());
-  } finally {await client.logout().catch(()=>{});}
+    await Promise.race([
+      (async () => {
+        await client.connect();
+        const folders = await client.list();
+        let sent = folders.find((f:any)=>f.specialUse === "\\Sent")?.path || folders.find((f:any)=>/^(sent|sent items|verzonden)$/i.test(f.path))?.path;
+        if (!sent) {sent="Verzonden"; await client.mailboxCreate(sent);}
+        await client.append(sent, Buffer.from(raw), ["\\Seen"], new Date());
+      })(),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => { client.close(); reject(new Error('Sent copy timed out')); }, SENT_COPY_TIMEOUT_MS); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    // LOGOUT can itself stall or produce TLS EOF. The copy is done; close without waiting.
+    client.close();
+  }
 }
 export const mimeAttachments = (attachments:any[]) => attachments.map(a=>({filename:a.filename,contentType:a.mimeType,content:Buffer.from(a.content,"base64")}));

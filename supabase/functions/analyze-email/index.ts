@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { classificationEligible } from '../_shared/classification-rules.ts';
 
 const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -42,6 +43,9 @@ serve(async (req) => {
       throw new Error('Email not found');
     }
     console.log('[analyze-email] email loaded');
+    const {data:connections,error:connectionError}=await supabase.from('email_connections').select('email_address').eq('user_id',user.id);
+    if(connectionError) throw new Error('Mailbox lookup failed');
+    const canClassify=classificationEligible(email,(connections || []).map(c=>c.email_address));
 
     // Fallback-safe: fetch corrections — failures must NOT block analysis
     let corrections: any[] = [];
@@ -181,7 +185,7 @@ ${emailContent.substring(0, 3000)}`;
     else if (dbSentiment === 'negatief') dbSentiment = 'negative';
     else dbSentiment = 'neutral';
 
-    try {
+    if(canClassify) try {
       await supabase
         .from('emails')
         .update({
@@ -189,6 +193,7 @@ ${emailContent.substring(0, 3000)}`;
           ai_urgency: analysis.urgency,
           customer_sentiment: dbSentiment,
           category_from_correction: fromCorrection,
+          ai_classified_at: new Date().toISOString(),
         })
         .eq('id', emailId)
         .eq('user_id', user.id);

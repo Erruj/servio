@@ -4,7 +4,8 @@ import {processVacationReplies} from '../_shared/mail-vacation.ts';
 import {suppressAutomaticReply} from '../_shared/vacation-rules.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { safeLogBody, timingSafeEqual } from "../_shared/security.ts";
+import { safeLogBody, isCronAuthorized, recordCronHealth } from "../_shared/security.ts";
+import { classifyPendingEmails } from '../_shared/classify.ts';
 import { mailboxUpdate, OUTLOOK_MESSAGE_FIELDS, parseOutlookMessage } from "./message-state.ts";
 import { unsubscribeHeaders, newSenderMail } from './sender-rules.ts';
 import { applyMailboxAction } from '../_shared/mailbox-actions.ts';
@@ -857,10 +858,9 @@ serve(async (req) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    const CRON_SECRET = Deno.env.get("CRON_SECRET");
     const authHeader = req.headers.get("Authorization");
     const providedCronSecret = req.headers.get("x-cron-secret") || "";
-    const isCronRequest = Boolean(CRON_SECRET) && Boolean(providedCronSecret) && timingSafeEqual(providedCronSecret!, CRON_SECRET!);
+    const isCronRequest = await isCronAuthorized(providedCronSecret);
 
     if (!isCronRequest && !authHeader) {
       return new Response(JSON.stringify({ error: "Missing authorization header" }), {
@@ -887,6 +887,16 @@ serve(async (req) => {
     const connectionId = typeof requestBody?.connection_id === "string" ? requestBody.connection_id : null;
 
     const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
+    if(requestBody?.classify_only === true) {
+      try {
+        const classification=await classifyPendingEmails(supabase,userId || undefined);
+        await recordCronHealth('classify-mail-backfill',classification.paused);
+        return new Response(JSON.stringify({success:!classification.paused,...classification}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
+      } catch(error) {
+        await recordCronHealth('classify-mail-backfill','Classificatie mislukt');
+        throw error;
+      }
+    }
 
     let connectionQuery = supabase.from("email_connections").select("*");
     if (isCronRequest) {

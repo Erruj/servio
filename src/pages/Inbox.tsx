@@ -69,7 +69,7 @@ const Inbox = () => {
 
   const { connections, hasConnections, syncEmails, isLoading: connectionsLoading, refetch: refetchConnections } = useEmailConnections();
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  const { emails, isLoading: emailsLoading, searchError, hasMore, loadMore, refetch: refetchEmails, snooze, markAsRead, markMultipleAsRead, markMultipleAsUnread, deleteMultiple, setStarred, setReadState, setLabels, moveToFolder, emptyTrash, counts } = useEmails(view, searchQuery, selectedConnectionId);
+  const { emails, isLoading: emailsLoading, isLoadingMore, searchError, hasMore, loadMore, refetch: refetchEmails, snooze, markAsRead, markMultipleAsRead, markMultipleAsUnread, deleteMultiple, setStarred, setReadState, setLabels, moveToFolder, emptyTrash, counts } = useEmails(view, searchQuery, selectedConnectionId);
 
   const mails: MailItem[] = emails.map(emailToMailItem);
   const visibleMails: MailItem[] = selectedConnectionId
@@ -343,7 +343,6 @@ const Inbox = () => {
           </div>
 
           {searchError && <div role="alert" className="p-3 text-sm text-destructive">{searchError}<Button variant="ghost" onClick={()=>void refetchEmails()}>{t('mailSearch.retry')}</Button></div>}
-          {hasMore && <div className="border-b border-border"><Button variant="ghost" className="min-h-11" onClick={()=>void loadMore()}>{t('mailSearch.more')}</Button></div>}
           {isLoading ? (
             <div className="flex-1 flex">
               <div className="w-[340px] min-w-[340px] border-r border-border bg-card">
@@ -437,7 +436,7 @@ const Inbox = () => {
                     );
                   })()}
                   <div className="flex-1 overflow-hidden">
-                    <MailList serverSearch title={t(`mailFolders.${view}`)} mails={visibleMails} selectedMailId={selectedMail?.id} onSelectMail={handleMailSelect} searchQuery={searchQuery} filter={filter} className="h-full"
+                    <MailList serverSearch totalCount={view==='inbox'?counts?.inbox_total:counts?.[view]} hasMore={hasMore} loadingMore={isLoadingMore} onLoadMore={()=>void loadMore()} title={t(`mailFolders.${view}`)} mails={visibleMails} selectedMailId={selectedMail?.id} onSelectMail={handleMailSelect} searchQuery={searchQuery} filter={filter} className="h-full"
                       onMarkAsRead={(ids) => markMultipleAsRead(ids).catch(failToast)} onMarkAsUnread={(ids) => markMultipleAsUnread(ids).catch(failToast)} onDeleteMultiple={deleteMultiple} onToggleStar={handleToggleStar} onBulkAction={handleBulkAction} onDisplayedMails={onDisplayedMails} focusedMailId={focusedMailId} />
                   </div>
                 </div>
@@ -476,7 +475,7 @@ const Inbox = () => {
                         </Button>
                       </div>
                     )}
-                    <MailList serverSearch title={t(`mailFolders.${view}`)} mails={visibleMails} selectedMailId={selectedMail?.id} onSelectMail={handleMailSelect} searchQuery={searchQuery} filter={filter} className="flex-1"
+                    <MailList serverSearch totalCount={view==='inbox'?counts?.inbox_total:counts?.[view]} hasMore={hasMore} loadingMore={isLoadingMore} onLoadMore={()=>void loadMore()} title={t(`mailFolders.${view}`)} mails={visibleMails} selectedMailId={selectedMail?.id} onSelectMail={handleMailSelect} searchQuery={searchQuery} filter={filter} className="flex-1"
                       onMarkAsRead={(ids) => markMultipleAsRead(ids).catch(failToast)} onMarkAsUnread={(ids) => markMultipleAsUnread(ids).catch(failToast)} onDeleteMultiple={deleteMultiple} onToggleStar={handleToggleStar} onBulkAction={handleBulkAction} onDisplayedMails={onDisplayedMails} focusedMailId={focusedMailId} />
                   </>
                 )}

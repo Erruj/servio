@@ -4,7 +4,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const JOB = "classify-emails";
 const BATCH = 25;          // mails per AI-verzoek
-const MAX_BATCHES = 3;     // AI-verzoeken per run
+const MAX_BATCHES = 1;     // maximaal 25 mails per run
 const DAILY_CAP = 500;     // mails per gebruiker per dag
 export const CATEGORIES = ["Klant", "Vraag", "Klacht", "Factuur", "Offerte", "Technisch", "Intern", "Nieuwsbrief", "Overig"];
 
@@ -17,7 +17,7 @@ export function isNewsletter(e: { from_email?: string; body_text?: string | null
 
 const sentimentMap: Record<string, string> = { positief: "positive", neutraal: "neutral", negatief: "negative", ontevreden: "unhappy" };
 
-export async function classifyPendingEmails(supabase: SupabaseClient): Promise<{ classified: number; paused?: string }> {
+export async function classifyPendingEmails(supabase: SupabaseClient, userId?: string): Promise<{ classified: number; paused?: string }> {
   const { data: got } = await supabase.rpc("acquire_ai_job_lock", { _job: JOB, _seconds: 300 });
   if (!got) {
     const { data: st } = await supabase.from("ai_job_state").select("paused_reason").eq("job_name", JOB).maybeSingle();
@@ -25,13 +25,11 @@ export async function classifyPendingEmails(supabase: SupabaseClient): Promise<{
   }
   let classified = 0;
   try {
-    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     for (let b = 0; b < MAX_BATCHES; b++) {
-      const { data: rows } = await supabase.from("emails")
-        .select("id, user_id, from_email, from_name, subject, snippet, body_text, body_html, labels")
-        .is("ai_classified_at", null).gte("received_at", since)
-        .order("received_at", { ascending: false }).limit(BATCH * 2);
+      // Database selection excludes all outgoing folders and every linked own sender, without an age cutoff.
+      const { data: rows, error } = await supabase.rpc('get_pending_mail_classification', {_limit:BATCH,_user_id:userId || null});
+      if(error) throw error;
       if (!rows?.length) break;
 
       // Dagelijkse bovengrens per gebruiker
@@ -42,14 +40,15 @@ export async function classifyPendingEmails(supabase: SupabaseClient): Promise<{
           .eq("user_id", u).gte("ai_classified_at", dayStart.toISOString());
         allowed.set(u, Math.max(0, DAILY_CAP - (count ?? 0)));
       }
-      const batch = rows.filter((r: any) => { const left = allowed.get(r.user_id)!; if (left <= 0) return false; allowed.set(r.user_id, left - 1); return true; }).slice(0, BATCH);
+      const batch = rows.filter((r: any) => { const left = allowed.get(r.user_id) ?? 0; if (left <= 0) return false; allowed.set(r.user_id, left - 1); return true; }).slice(0, BATCH);
       if (!batch.length) break;
 
       const now = new Date().toISOString();
       const news = batch.filter(isNewsletter);
       for (const n of news) {
-        await supabase.from("emails").update({ ai_category: "Nieuwsbrief", ai_urgency: "Laag", customer_sentiment: null, ai_classified_at: now }).eq("id", n.id);
-        classified++;
+        const {error,data}=await supabase.from("emails").update({ ai_category: "Nieuwsbrief", ai_urgency: "Laag", customer_sentiment: null, ai_classified_at: now }).eq("id", n.id).is('ai_classified_at',null).not('folder','in','(sent,drafts,scheduled)').select('id');
+        if(error) throw error;
+        classified+=data?.length || 0;
       }
       const rest = batch.filter((r: any) => !news.includes(r));
       if (!rest.length) continue;
@@ -81,8 +80,9 @@ export async function classifyPendingEmails(supabase: SupabaseClient): Promise<{
         const cat = CATEGORIES.includes(it.category) ? it.category : "Overig";
         const urg = ["Hoog", "Normaal", "Laag"].includes(it.urgency) ? it.urgency : "Normaal";
         const sent = cat === "Nieuwsbrief" ? null : (sentimentMap[String(it.sentiment || "").toLowerCase()] ?? "neutral");
-        await supabase.from("emails").update({ ai_category: cat, ai_urgency: urg, customer_sentiment: sent, ai_classified_at: now }).eq("id", rest[i].id);
-        classified++;
+        const {error,data}=await supabase.from("emails").update({ ai_category: cat, ai_urgency: urg, customer_sentiment: sent, ai_classified_at: now }).eq("id", rest[i].id).is('ai_classified_at',null).not('folder','in','(sent,drafts,scheduled)').select('id');
+        if(error) throw error;
+        classified+=data?.length || 0;
       }
     }
   } finally {

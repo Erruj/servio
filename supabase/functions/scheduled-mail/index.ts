@@ -1,4 +1,5 @@
 import { undoOpen } from '../_shared/mail-send/queue.ts';
+import { staleDeliveryState } from '../_shared/mail-send/delivery.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
@@ -24,8 +25,8 @@ Deno.serve(async req=>{
  const {data,error}=await db.from('emails').select('id,user_id,send_payload,send_at,updated_at').eq('folder','scheduled').eq('send_status','queued').lte('send_at',new Date().toISOString()).order('send_at').limit(25);
  if(error)throw error;
  const stale=new Date(Date.now()-STALE_MS).toISOString();
- const {data:stuck}=await db.from('emails').update({folder:'drafts',send_status:'failed',send_error:'interrupted',send_at:null,undo_until:null}).eq('send_status','sending').lt('updated_at',stale).select('id,user_id');
- for(const row of stuck || []){console.error(`[scheduled-mail] delivery interrupted for ${row.id}; marked failed without automatic retry`);await db.from('ai_notifications').insert({user_id:row.user_id,type:'mail_send_failed',severity:'warning',message:'Een mail kon niet worden verstuurd. Hij staat in Concepten; controleer hem en probeer het opnieuw.',action_url:'/app/inbox',dedup_key:`send-failed-${row.id}`});}
+ const {data:stuck}=await db.from('emails').update({folder:'drafts',send_status:staleDeliveryState({smtp_accepted_at:null}),send_error:'uncertain',send_at:null,undo_until:null}).eq('send_status','sending').is('smtp_accepted_at',null).lt('updated_at',stale).select('id,user_id');
+ for(const row of stuck || []){console.warn(`[scheduled-mail] interrupted delivery ${row.id}; receipt unknown, retry blocked`);await db.from('ai_notifications').insert({user_id:row.user_id,type:'mail_send_uncertain',severity:'warning',message:'De bezorging van een mail is niet bevestigd. Controleer Verzonden in je mailbox; verstuur niet opnieuw om dubbele mails te voorkomen.',action_url:'/app/inbox',dedup_key:`send-uncertain-${row.id}`});}
  for(const row of data || []){
  const response=await deliverEmail(new Request(req.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...row.send_payload,draftId:row.id})}),row.user_id,row.updated_at);
  if(!response.ok){const result=await response.json();await db.from('emails').update({send_status:'failed',send_error:result.errorCode || 'network'}).eq('id',row.id).eq('send_status','queued').eq('updated_at',row.updated_at);}
@@ -41,11 +42,11 @@ Deno.serve(async req=>{
  const {data:draft}=await db.from('emails').select('*').eq('id',body.draftId).eq('user_id',user.id).maybeSingle();
  if(!draft)return json({errorCode:'draft_missing'},404);
  const staleSending=draft.send_status==='sending'&&Date.now()-new Date(draft.updated_at).getTime()>STALE_MS;
- if(staleSending){await db.from('emails').update({folder:'drafts',send_status:'failed',send_error:'interrupted',send_at:null,undo_until:null}).eq('id',draft.id).eq('send_status','sending');draft.send_status='failed';draft.folder='drafts';if(body.action==='undo'||body.action==='cancel')return json({success:true});}
- if(['sending','uncertain','sent'].includes(draft.send_status)||draft.folder==='sent')return json({errorCode:'uncertain'},409);
+ if(staleSending && !draft.smtp_accepted_at){await db.from('emails').update({folder:'drafts',send_status:staleDeliveryState(draft),send_error:'uncertain',send_at:null,undo_until:null}).eq('id',draft.id).eq('send_status','sending').is('smtp_accepted_at',null);draft.send_status='uncertain';draft.folder='drafts';}
+ if(draft.smtp_accepted_at || ['sending','uncertain','sent'].includes(draft.send_status)||draft.folder==='sent')return json({errorCode:'uncertain'},409);
  if(body.action==='cancel'||body.action==='undo'){
  if(body.action==='undo'&&!undoOpen(draft.undo_until))return json({errorCode:'too_late'},409);
- const {data,error}=await db.from('emails').update({folder:'drafts',send_status:'draft',send_at:null,undo_until:null,send_payload:null,send_error:null}).eq('id',draft.id).eq('user_id',user.id).in('send_status',['queued','failed','draft']).select('id');
+ const {data,error}=await db.from('emails').update({folder:'drafts',send_status:'draft',send_at:null,undo_until:null,send_payload:null,send_error:null}).eq('id',draft.id).eq('user_id',user.id).is('smtp_accepted_at',null).in('send_status',['queued','failed','draft']).select('id');
  if(error||!data?.length)return json({errorCode:'uncertain'},409);return json({success:true});
  }
  const input=SendSchema.safeParse(body.action==='now'?draft.send_payload:body.payload);if(!input.success)return json({errorCode:'validation'},400);
@@ -56,7 +57,7 @@ Deno.serve(async req=>{
  if(body.sendAt){due=new Date(body.sendAt);if(due.getTime()<=Date.now())return json({errorCode:'future'},400);}
  else {const {data:pref}=await db.from('mail_send_preferences').select('undo_seconds').eq('user_id',user.id).maybeSingle();due=new Date(Date.now()+(pref?.undo_seconds || 8)*1000);undoUntil=due.toISOString();}
  }
- const {data,error:saveError}=await db.from('emails').update({folder:'scheduled',send_status:'queued',send_at:due.toISOString(),undo_until:undoUntil,send_error:null,send_payload:{...input.data,draftId:draft.id}}).eq('id',draft.id).eq('user_id',user.id).in('send_status',['draft','failed','queued']).select('id');
+ const {data,error:saveError}=await db.from('emails').update({folder:'scheduled',send_status:'queued',send_at:due.toISOString(),undo_until:undoUntil,send_error:null,send_payload:{...input.data,draftId:draft.id}}).eq('id',draft.id).eq('user_id',user.id).is('smtp_accepted_at',null).in('send_status',['draft','failed','queued']).select('id');
  if(saveError||!data?.length)return json({errorCode:'storage'},409);
  return json({success:true,sendAt:due.toISOString(),undoUntil});
  }catch{return json({errorCode:'network'},500);}

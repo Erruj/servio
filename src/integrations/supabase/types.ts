@@ -576,7 +576,8 @@ export type Database = {
           send_at: string | null
           send_error: string | null
           send_payload: Json | null
-          send_status: string
+          send_status: string | null
+          smtp_accepted_at: string | null
           snippet: string | null
           snoozed_until: string | null
           spam_move_pending: boolean
@@ -625,7 +626,8 @@ export type Database = {
           send_at?: string | null
           send_error?: string | null
           send_payload?: Json | null
-          send_status?: string
+          send_status?: string | null
+          smtp_accepted_at?: string | null
           snippet?: string | null
           snoozed_until?: string | null
           spam_move_pending?: boolean
@@ -673,7 +675,8 @@ export type Database = {
           send_at?: string | null
           send_error?: string | null
           send_payload?: Json | null
-          send_status?: string
+          send_status?: string | null
+          smtp_accepted_at?: string | null
           snippet?: string | null
           snoozed_until?: string | null
           spam_move_pending?: boolean
@@ -1646,6 +1649,64 @@ export type Database = {
         Returns: Json
       }
       get_onboarding_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_pending_mail_classification: {
+        Args: { _limit?: number; _user_id?: string }
+        Returns: {
+          ai_category: string | null
+          ai_classified_at: string | null
+          ai_urgency: string | null
+          attachment_metadata: NonNullable<Json>
+          auto_reply_suppressed: boolean
+          body_html: string | null
+          body_text: string | null
+          category_from_correction: boolean
+          cc_emails: string[] | null
+          connection_id: string | null
+          created_at: string
+          customer_sentiment: string | null
+          draft_data: Json | null
+          external_id: string
+          folder: string
+          follow_up_at: string | null
+          follow_up_pending: boolean
+          from_email: string
+          from_name: string | null
+          has_attachments: boolean | null
+          id: string
+          inbox_returned_at: string | null
+          is_read: boolean | null
+          is_starred: boolean | null
+          labels: string[] | null
+          list_unsubscribe: string | null
+          list_unsubscribe_post: string | null
+          message_id: string | null
+          received_at: string
+          reference_ids: string[]
+          send_at: string | null
+          send_error: string | null
+          send_payload: Json | null
+          send_status: string | null
+          smtp_accepted_at: string | null
+          snippet: string | null
+          snoozed_until: string | null
+          spam_move_pending: boolean
+          subject: string | null
+          thread_id: string | null
+          thread_summary: string | null
+          thread_summary_updated_at: string | null
+          to_emails: string[] | null
+          trashed_at: string | null
+          undo_until: string | null
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "emails"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_team_members: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1736,7 +1797,8 @@ export type Database = {
           send_at: string | null
           send_error: string | null
           send_payload: Json | null
-          send_status: string
+          send_status: string | null
+          smtp_accepted_at: string | null
           snippet: string | null
           snoozed_until: string | null
           spam_move_pending: boolean

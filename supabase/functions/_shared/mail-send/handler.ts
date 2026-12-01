@@ -1,4 +1,5 @@
 import { mayDeliver } from "./queue.ts";
+import { acceptedSmtpDelivery } from './delivery.ts';
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { Buffer } from "node:buffer";
@@ -75,6 +76,8 @@ export async function deliverEmail(req: Request, queuedOwner?: string, queuedVer
   if(req.method!=='POST') return json({errorCode:'method'},405);
   let db:any, draft:any, owner:string | undefined;
   let delivered=false, claimed=false;
+  let smtpAcceptedAt: string | undefined;
+  let smtpSentPatch: Record<string, unknown> | undefined;
   try {
     const url=Deno.env.get('SUPABASE_URL');
     const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -97,13 +100,13 @@ export async function deliverEmail(req: Request, queuedOwner?: string, queuedVer
       const result=await db.from('emails').select('*').eq('id',input.draftId).eq('user_id',owner).maybeSingle();
       draft=result.data;
       if(result.error || !draft) throw new SendError('draft_missing');
-      if(draft.folder==='sent' || draft.send_status==='sent') return json({success:true,messageId:draft.message_id});
+      if(draft.smtp_accepted_at || draft.folder==='sent' || draft.send_status==='sent') return json({success:true,messageId:draft.message_id});
       if(draft.send_status==='sending' || draft.send_status==='uncertain') throw new SendError('uncertain',409);
       if(queuedOwner && !mayDeliver(draft)) throw new SendError('draft_missing');
       if(!queuedOwner && draft.folder!=='drafts') throw new SendError('draft_missing');
     } else {
       // Legacy callers also receive a durable record before any external side effect.
-      const result=await db.from('emails').insert({user_id:owner,external_id:`servio-draft-${crypto.randomUUID()}`,folder:'drafts',from_email:user.email || '',to_emails:input.to,cc_emails:input.cc,subject:input.subject,body_text:input.body,body_html:safeHtml(input.html || escapeHtml(input.body)),received_at:new Date().toISOString()}).select('*').single();
+      const result=await db.from('emails').insert({user_id:owner,external_id:`servio-draft-${crypto.randomUUID()}`,folder:'drafts',send_status:'draft',from_email:user.email || '',to_emails:input.to,cc_emails:input.cc,subject:input.subject,body_text:input.body,body_html:safeHtml(input.html || escapeHtml(input.body)),received_at:new Date().toISOString()}).select('*').single();
       if(result.error) throw new SendError('storage',500);
       draft=result.data;
     }
@@ -155,7 +158,7 @@ export async function deliverEmail(req: Request, queuedOwner?: string, queuedVer
     const headers=replyHeaders(original || {},mode);
     const html=safeHtml(input.html || escapeHtml(input.body));
     const raw=await buildMime({from:connection.email_address,to:input.to,cc:input.cc,bcc:input.bcc,subject:input.subject,text:input.body,html,messageId:mid,date:new Date(),...headers,attachments:mimeAttachments(attachments)});
-    let claimQuery=db.from('emails').update({send_status:'sending',message_id:mid,connection_id:connection.id}).eq('id',draft.id).eq('user_id',owner).eq('folder',queuedOwner ? 'scheduled':'drafts').in('send_status',queuedOwner ? ['queued']:['draft','failed']).lte(queuedOwner ? 'send_at':'received_at',new Date().toISOString()).select('id');
+    let claimQuery=db.from('emails').update({send_status:'sending',message_id:mid,connection_id:connection.id}).eq('id',draft.id).eq('user_id',owner).is('smtp_accepted_at',null).eq('folder',queuedOwner ? 'scheduled':'drafts').in('send_status',queuedOwner ? ['queued']:['draft','failed']).lte(queuedOwner ? 'send_at':'received_at',new Date().toISOString()).select('id');
     if(queuedVersion)claimQuery=claimQuery.eq('updated_at',queuedVersion);
     const claim=await claimQuery;
     if(claim.error) throw new SendError('storage',500);
@@ -166,10 +169,24 @@ export async function deliverEmail(req: Request, queuedOwner?: string, queuedVer
     let externalId=mid.replace(/[<>]/g,''),threadId=original?.thread_id || original?.message_id || mid;
     const warnings:string[]=[];
     if(connection.provider==='imap' && password) {
-      const result=await sendSmtp(connection,password,raw,[...input.to,...input.cc,...input.bcc]);
-      delivered=true;
-      if(result.rejected.length) warnings.push('partial');
-      try {await appendSent(connection,password,raw);} catch {warnings.push('sent_copy');}
+      const smtpPassword = password;
+      warnings.push(...await acceptedSmtpDelivery(
+        onAccepted => sendSmtp(connection,smtpPassword,raw,[...input.to,...input.cc,...input.bcc],onAccepted),
+        async () => {
+          delivered=true;
+          smtpAcceptedAt=new Date().toISOString();
+          smtpSentPatch={smtp_accepted_at:smtpAcceptedAt,folder:'sent',send_status:'sent',send_at:null,undo_until:null,send_payload:null,send_error:null,external_id:externalId,message_id:mid,reference_ids:headers.references || [],thread_id:threadId,from_email:connection.email_address,to_emails:input.to,cc_emails:input.cc,subject:input.subject,body_text:input.body,body_html:html,snippet:input.body.slice(0,160),is_read:true,received_at:smtpAcceptedAt,has_attachments:attachments.length>0,attachment_metadata:attachments.map((a,i)=>({id:`part-${i}`,name:a.filename,type:a.mimeType,sizeKB:Math.ceil(atob(a.content).length/1024)})),draft_data:null};
+          // Retry storage only, never SMTP. No IMAP connection is opened before this receipt is durable.
+          for(let attempt=0;attempt<3;attempt++) {
+            const {error,data}=await db.from('emails').update(smtpSentPatch).eq('id',draft.id).eq('user_id',owner).select('id');
+            if(!error && data?.length) return;
+          }
+          throw new SendError('storage_sent',500);
+        },
+        () => appendSent(connection,smtpPassword,raw),
+      ));
+      if(warnings.includes('sent_copy')) console.warn('[mail-send] SMTP accepted; Sent copy failed or exceeded 10 seconds');
+      return json({success:true,messageId:mid,warnings});
     } else if(connection.provider==='outlook' && token) {
       const graphMessage:any={subject:input.subject,body:{contentType:'HTML',content:html},toRecipients:graphRecipients(input.to),ccRecipients:graphRecipients(input.cc),bccRecipients:graphRecipients(input.bcc),attachments:attachments.map(a=>({'@odata.type':'#microsoft.graph.fileAttachment',name:a.filename,contentType:a.mimeType,contentBytes:a.content}))};
       if(mode==='new' || (mode==='forward' && original?.connection_id!==connection.id)) {
@@ -196,7 +213,10 @@ export async function deliverEmail(req: Request, queuedOwner?: string, queuedVer
     const smtpError=error as {code?: string; responseCode?: number};
     const code=error instanceof SendError ? error.code : ['attachment_size','attachment_missing','original_missing'].includes(rawCode) ? rawCode : smtpError.code==='EAUTH' || /auth|login|credentials/i.test(rawCode) ? 'reconnect' : smtpError.responseCode || smtpError.code==='EENVELOPE' ? 'provider' : 'network';
     const uncertain=claimed && !delivered && (code==='network');
-    if(db && draft && owner && claimed) await db.from('emails').update({send_status:delivered ? 'sent':uncertain ? 'uncertain':'failed',send_error:code}).eq('id',draft.id).eq('user_id',owner);
+    if(db && draft && owner && claimed) {
+      if(smtpAcceptedAt && smtpSentPatch) await db.from('emails').update(smtpSentPatch).eq('id',draft.id).eq('user_id',owner);
+      else await db.from('emails').update({send_status:delivered ? 'sent':uncertain ? 'uncertain':'failed',send_error:code}).eq('id',draft.id).eq('user_id',owner).is('smtp_accepted_at',null).eq('send_status','sending');
+    }
     if(delivered) return json({success:true,warnings:['storage_sent']});
     console.error('send-email failed', {code,uncertain});
     return json({errorCode:uncertain ? 'uncertain':code},error instanceof SendError ? error.status : 500);

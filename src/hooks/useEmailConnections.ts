@@ -204,7 +204,7 @@ async function runMailAction(emailId: string, action: MailActionName): Promise<v
 export type EmailFolder = 'inbox' | 'archive' | 'trash' | 'spam' | 'sent' | 'drafts' | 'scheduled' | 'snoozed';
 
 export type MailView = EmailFolder | 'starred';
-export type FolderCounts = Record<MailView, number>;
+export type FolderCounts = Record<MailView, number> & {inbox_total?:number};
 
 // deno-lint-ignore no-explicit-any
 function applyView(query: any, view: MailView) {
@@ -219,6 +219,8 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
   const [isLoading, setIsLoading] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore,setIsLoadingMore]=useState(false);
+  const loadingMoreRef=useRef(false);
   const requestRef = useRef(0);
   const emailsRef = useRef(emails);
   emailsRef.current=emails;
@@ -226,6 +228,8 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
 
   const fetchEmails = useCallback(async (append = false) => {
     if (!user) return;
+    if(append && loadingMoreRef.current)return;
+    if(append){loadingMoreRef.current=true;setIsLoadingMore(true);}
     const request = ++requestRef.current;
     try {
       if(searchQuery.trim()) {
@@ -237,10 +241,12 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
         setEmails(prev=>append?[...prev,...results.filter(e=>!prev.some(p=>p.id===e.id))]:results);
         setHasMore(results.length===50);setSearchError(null);return;
       }
-      const { data, error } = await applyView(supabase
+      let query = applyView(supabase
         .from('emails')
         .select('*, email_connections_safe(email_address, provider)')
-        .eq('user_id', user.id), view)
+        .eq('user_id', user.id), view);
+      if(connectionId)query=query.eq('connection_id',connectionId);
+      const { data, error } = await query
         .order('inbox_returned_at', { ascending: false, nullsFirst: false })
         .order('received_at', { ascending: false })
         .range(append ? emailsRef.current.length : 0, (append ? emailsRef.current.length + 100 : Math.max(100, emailsRef.current.length)) - 1);
@@ -255,17 +261,19 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
       console.error('Error fetching emails:', error);
       if(request===requestRef.current){setSearchError(t('mailSearch.error'));if(searchQuery)setEmails([]);}
     } finally {
+      if(append){loadingMoreRef.current=false;setIsLoadingMore(false);}
       if(request===requestRef.current)setIsLoading(false);
+      void fetchCounts();
     }
-    fetchCounts();
   }, [user?.id, view, searchQuery, connectionId, t]);
 
   const [counts, setCounts] = useState<FolderCounts | null>(null);
   const fetchCounts = useCallback(async () => {
     if (!user) return;
-    const { data, error } = await supabase.rpc('get_mail_folder_counts' as any);
+    const { data, error } = await supabase.rpc('get_mail_folder_counts', {_connection_id:connectionId ?? undefined});
     if (!error && data) setCounts(data as unknown as FolderCounts);
-  }, [user]);
+  }, [user?.id,connectionId]);
+  useEffect(()=>{setCounts(null);void fetchCounts();},[fetchCounts]);
 
   useEffect(() => {requestRef.current++;setEmails([]);setIsLoading(true);const timer=setTimeout(()=>void fetchEmails(),searchQuery?300:0);return()=>{clearTimeout(timer);requestRef.current++;};}, [fetchEmails]);
   useEffect(() => {
@@ -352,7 +360,7 @@ export function useEmails(view: MailView = 'inbox', searchQuery = '', connection
   const threads = groupIntoThreads(emails);
 
   const refetch=useCallback(()=>fetchEmails(),[fetchEmails]);
-  return { emails, threads, isLoading, searchError, hasMore, loadMore:()=>fetchEmails(true), refetch, snooze, markAsRead, markMultipleAsRead, markMultipleAsUnread, deleteMultiple, setStarred, setReadState, setLabels, moveToFolder, emptyTrash, counts, refetchCounts: fetchCounts };
+  return { emails, threads, isLoading, isLoadingMore, searchError, hasMore, loadMore:()=>fetchEmails(true), refetch, snooze, markAsRead, markMultipleAsRead, markMultipleAsUnread, deleteMultiple, setStarred, setReadState, setLabels, moveToFolder, emptyTrash, counts, refetchCounts: fetchCounts };
 }
 
 function groupIntoThreads(emails: Email[]): EmailThread[] {

@@ -20,7 +20,7 @@ import type { MailItem } from '@/types';
 import type { EmailConnection } from '@/types/email';
 import { RecipientInput } from '@/components/inbox/RecipientInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { addresses, composeRecipients, composeSubject, attachmentFits, textToComposeHtml, DRAFT_SAVE_INTERVAL, type DraftData, type ComposeMode, type ComposeAttachment } from '@/lib/mail-compose';
+import { addresses, composeRecipients, composeSubject, attachmentFits, textToComposeHtml, compactSignature, compactSignatureInBody, DRAFT_SAVE_INTERVAL, type DraftData, type ComposeMode, type ComposeAttachment } from '@/lib/mail-compose';
 
 interface ComposeEmailProps {
   open: boolean;
@@ -98,7 +98,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
     if (!user) return;
     let cancelled = false;
     Promise.all([
-      supabase.from('email_connections_safe').select('id,provider,email_address,is_active').eq('user_id', user.id).eq('is_active', true),
+      supabase.from('email_connections_safe').select('id,provider,email_address,is_active').eq('user_id', user.id),
       supabase.from('user_settings').select('email_signature').eq('user_id', user.id).maybeSingle(),
       supabase.from('mail_preferences').select('default_connection_id').eq('user_id',user.id).maybeSingle(),
       supabase.from('mailbox_preferences').select('connection_id,signature').eq('user_id',user.id),
@@ -107,19 +107,22 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
       supabase.from('templates').select('id,name,body').eq('user_id', user.id).order('name'),
     ]).then(([conn, settings, mailPrefs, mailboxPrefs, emails, customers, tmpl]) => {
       if (cancelled) return;
-      const active = (provided || (conn.data || []) as unknown as EmailConnection[]).filter(c => c.is_active);
+      const allConnections = provided || (conn.data || []) as unknown as EmailConnection[];
+      const active = allConnections.filter(c => c.is_active);
       setConnections(active);
       setSuggestions(addresses([...(emails.data || []).flatMap(e => [e.from_email, ...(e.to_emails || []), ...(e.cc_emails || [])]), ...(customers.data || []).map(c => c.email || '')]));
       setTemplates(tmpl.data || []);
-      signatureByMailbox.current=Object.fromEntries(active.map(c=>[c.id,mailboxPrefs.data?.find(p=>p.connection_id===c.id)?.signature ?? settings.data?.email_signature ?? '']));
+      signatureByMailbox.current=Object.fromEntries(active.map(c=>[c.id,compactSignature(mailboxPrefs.data?.find(p=>p.connection_id===c.id)?.signature ?? settings.data?.email_signature ?? '')]));
       setDraft(prev => {
         if (initialDraft) return prev;
-        const recipients = reminder ? { to: mail?.to || [], cc: mail?.cc || [] } : mail ? composeRecipients(mail, mode, active.map(c => c.email_address)) : { to: prev.to, cc: prev.cc };
+        const recipients = reminder ? { to: mail?.to || [], cc: mail?.cc || [] } : mail ? composeRecipients(mail, mode, allConnections.map(c => c.email_address)) : { to: prev.to, cc: prev.cc };
         const connectionId=prev.connectionId || (active.some(c=>c.id===mailPrefs.data?.default_connection_id)?mailPrefs.data?.default_connection_id:active[0]?.id) || '';
         const mailbox=mailboxPrefs.data?.find(p=>p.connection_id===connectionId);
-        const signature = mailbox ? mailbox.signature : settings.data?.email_signature;
+        const signature = compactSignature((mailbox ? mailbox.signature : settings.data?.email_signature) || '');
         lastSignature.current=signature||'';
-        return { ...prev, ...recipients, connectionId, html: prev.html + (signature && !plainText(prev.html).includes(signature) ? `<br><br>${textToComposeHtml(signature)}` : '') };
+        const body = compactSignatureInBody(plainText(prev.html),signature);
+        const html = body !== plainText(prev.html) ? textToComposeHtml(body) : prev.html;
+        return { ...prev, ...recipients, connectionId, html: html + (signature && !body.includes(signature) ? `<br><br>${textToComposeHtml(signature)}` : '') };
       });
       setReady(true);
     }).catch(() => { if (!cancelled) { setReady(true); setStatus('error'); } });
@@ -135,7 +138,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
   }, [initialBody]);
 
   const save = useCallback(async (): Promise<boolean> => {
-    if (!user || stopped.current) return false;
+    if (!user || stopped.current || uncertain) return false;
     if (saving.current) { await saving.current; return save(); }
     const data = { ...latest.current, html: cleanHtml(latest.current.html) };
     const serialized = JSON.stringify(data);
@@ -144,18 +147,26 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
     setStatus('saving');
     const task = (async () => {
       const sender = connections.find(c => c.id === data.connectionId)?.email_address || user.email || '';
-      const { error } = await supabase.from('emails').upsert({
+      const {data:existing,error:lookupError}=await supabase.from('emails').select('send_status,smtp_accepted_at,folder').eq('id',id.current).eq('user_id',user.id).maybeSingle();
+      if(lookupError){setStatus('error');return false;}
+      if(existing?.smtp_accepted_at || (existing && (existing.folder==='sent' || ['sending','uncertain','sent','queued'].includes(existing.send_status || '')))) {
+        stopped.current=true;setUncertain(true);setSendFailure(t('compose.delivery.uncertain'));return false;
+      }
+      const values = {
         id: id.current, user_id: user.id, external_id: `servio-draft-${id.current}`, connection_id: data.connectionId || null,
-        folder: 'drafts', send_status:'draft', from_email: sender, to_emails: data.to, cc_emails: data.cc, subject: data.subject,
+        folder: 'drafts', from_email: sender, to_emails: data.to, cc_emails: data.cc, subject: data.subject,
         body_html: data.html, body_text: plainText(data.html), snippet: plainText(data.html).slice(0, 160),
         received_at: new Date().toISOString(), is_read: true, has_attachments: data.attachments.length > 0, draft_data: JSON.parse(serialized),
-      }, { onConflict: 'id' });
-      if (error) { setStatus('error'); return false; }
+      };
+      const result = existing
+        ? await supabase.from('emails').update(values).eq('id',id.current).eq('user_id',user.id).eq('folder','drafts').in('send_status',['draft','failed']).is('smtp_accepted_at',null).select('id')
+        : await supabase.from('emails').insert({...values,send_status:'draft'}).select('id');
+      if (result.error || !result.data?.length) { setStatus('error'); return false; }
       lastSaved.current = serialized; setStatus('saved'); onSaved?.(); return true;
     })();
     saving.current = task;
     try { return await task; } catch { setStatus('error'); return false; } finally { saving.current = null; }
-  }, [user?.id, connections, onSaved]);
+  }, [user?.id, connections, onSaved, uncertain, t]);
   const saveRef = useRef(save); saveRef.current = save;
   useEffect(() => {
     if (!ready) return;
@@ -184,7 +195,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
     if (editor.current) patch({ html: cleanHtml(editor.current.innerHTML) });
   };
   const setEditorText = (text: string) => {
-    const html = textToComposeHtml(text); if (editor.current) editor.current.innerHTML = html; patch({ html });
+    const html = textToComposeHtml(compactSignatureInBody(text,signatureByMailbox.current[latest.current.connectionId] || '')); if (editor.current) editor.current.innerHTML = html; patch({ html });
   };
   const ai = async (improve?: string, followUp = false) => {
     if (!improve && !latest.current.originalId) return;

@@ -17,6 +17,10 @@ import { BulkMailToolbar } from '@/components/inbox/BulkMailToolbar';
 import { selectMailRange, currentSelection, type BulkMailAction } from '@/lib/inbox-controls';
 
 interface MailListProps {
+  totalCount?: number;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   serverSearch?: boolean;
   mails: MailItem[];
   selectedMailId?: string;
@@ -37,7 +41,7 @@ interface MailListProps {
 
 export function MailList({ 
   mails, selectedMailId, onSelectMail, searchQuery = '', filter = 'all', className, serverSearch = false,
-  onMarkAsRead, onMarkAsUnread, onDeleteMultiple, onToggleStar, title, onBulkAction, onDisplayedMails, focusedMailId
+  onMarkAsRead, onMarkAsUnread, onDeleteMultiple, onToggleStar, title, onBulkAction, onDisplayedMails, focusedMailId, totalCount, hasMore, loadingMore, onLoadMore
 }: MailListProps) {
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -184,7 +188,7 @@ export function MailList({
       <div className="px-5 py-4 border-b border-border/60">
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-foreground">
-            {filter !== 'all' ? (filterLabels[filter] || title) : (title || 'Inbox')} <span className="text-muted-foreground font-normal">({filteredMails.length})</span>
+            {filter !== 'all' ? (filterLabels[filter] || title) : (title || 'Inbox')} <span className="text-muted-foreground font-normal">({!safeSearchQuery && filter==='all' && categoryFilter==='all' && urgencyFilter==='all' ? totalCount ?? filteredMails.length : filteredMails.length})</span>
           </h2>
           <Button variant="ghost" size="sm" className="min-h-11" disabled={bulkBusy} title={t('inboxControls.selectAll')} aria-label={t('inboxControls.selectAll')} onClick={selectAll}>
             <CheckSquare className="h-4 w-4" />
@@ -224,12 +228,14 @@ export function MailList({
         getUrgencyClassName={getUrgencyClassName}
         emptyMessage={safeSearchQuery ? `Geen emails gevonden voor "${safeSearchQuery}"` : t('mailActions.emptyFolderDesc')}
         emptyTitle={safeSearchQuery ? 'Geen resultaten' : t('mailActions.emptyFolderTitle')}
+        footer={hasMore && onLoadMore ? <Button variant="ghost" className="min-h-11 w-full" disabled={loadingMore} onClick={onLoadMore}>{t('mailSearch.more')}</Button> : undefined}
       />
     </div>
   );
 }
 
 interface VirtualMailListProps {
+  footer?: React.ReactNode;
   mails: MailItem[];
   bulkMode: boolean;
   selectedIds: Set<string>;
@@ -272,6 +278,7 @@ function VirtualMailList(props: VirtualMailListProps) {
           <h3 className="text-lg font-semibold text-foreground mb-2">{emptyTitle}</h3>
           <p className="text-sm">{emptyMessage}</p>
         </div>
+        {props.footer}
       </div>
     );
   }
@@ -364,6 +371,7 @@ function VirtualMailList(props: VirtualMailListProps) {
           );
         })}
       </div>
+      {props.footer}
     </div>
   );
 }
