@@ -1,4 +1,9 @@
 # Roadmap
+## Aparte ronde — Outlook-verzending
+- [x] Graph-acceptatie direct als volledige Verzonden-mail opslaan vóór optionele metadata-opvraag
+- [x] Metadata-opvraag begrensd op 10 seconden; fout/timeout veroorzaakt geen herverzending of mislukte status
+- [x] 27 verzend-/wachtrijtests geslaagd; send-email en scheduled-mail uitgerold
+- [ ] Echte Outlook-ontvangst controleren (externe Supabase: geen beschikbare accountsessie)
 ## Hertest 49a — mail
 - [x] SMTP-acceptatie direct opslaan vóór begrensde Verzonden-kopie; geaccepteerde en onzekere mails nooit opnieuw aanbieden
 - [x] Antwoord aan eigen adres en compacte handtekening

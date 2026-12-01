@@ -1,4 +1,34 @@
 export const SENT_COPY_TIMEOUT_MS = 10_000;
+export const OUTLOOK_SENT_LOOKUP_TIMEOUT_MS = 10_000;
+
+/** Graph acceptance is final; Sent metadata is optional and cannot delay recording it. */
+export async function acceptedOutlookDelivery(
+  send: () => Promise<void>,
+  recordAccepted: () => Promise<void>,
+  lookupSent: (signal: AbortSignal) => Promise<void>,
+  timeoutMs = OUTLOOK_SENT_LOOKUP_TIMEOUT_MS,
+) {
+  await send();
+  await recordAccepted();
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      lookupSent(controller.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Outlook Sent lookup timed out'));
+        }, timeoutMs);
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 /** Acceptance is persisted before any best-effort mailbox copy or connection cleanup. */
 export async function acceptedSmtpDelivery(
