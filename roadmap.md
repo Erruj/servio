@@ -1,4 +1,10 @@
 # Roadmap
+## Hertest 49a — mail
+- [ ] SMTP-acceptatie direct opslaan vóór begrensde Verzonden-kopie; geaccepteerde en onzekere mails nooit opnieuw aanbieden
+- [ ] Antwoord aan eigen adres en compacte handtekening
+- [ ] Classificatiebackfill elke 10 minuten (25 mails), eigen/uitgaande mails uitsluiten; handmatige controle
+- [ ] Inkomende verzendstatus leeg, inboxkop met echt totaal, laadknop onderaan, geen klantvoorstel bij eigen afzender
+- [ ] Gerichte tests en live verzendcontrole (vereist beschikbare accountsessie)
 - [x] Monitoring: geselecteerde mail als actiedoel behouden
 - [x] Monitoring: klantaanmaak niet opnieuw starten bij mailwisseling
 - [x] Monitoring: klantdetails na sluiten gesloten houden
