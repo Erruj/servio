@@ -1,10 +1,11 @@
 # Roadmap
 ## Hertest 49a — mail
-- [ ] SMTP-acceptatie direct opslaan vóór begrensde Verzonden-kopie; geaccepteerde en onzekere mails nooit opnieuw aanbieden
-- [ ] Antwoord aan eigen adres en compacte handtekening
-- [ ] Classificatiebackfill elke 10 minuten (25 mails), eigen/uitgaande mails uitsluiten; handmatige controle
-- [ ] Inkomende verzendstatus leeg, inboxkop met echt totaal, laadknop onderaan, geen klantvoorstel bij eigen afzender
-- [ ] Gerichte tests en live verzendcontrole (vereist beschikbare accountsessie)
+- [x] SMTP-acceptatie direct opslaan vóór begrensde Verzonden-kopie; geaccepteerde en onzekere mails nooit opnieuw aanbieden
+- [x] Antwoord aan eigen adres en compacte handtekening
+- [x] Classificatiebackfill elke 10 minuten (25 mails), eigen/uitgaande mails uitsluiten; live ronde verwerkte 25 mails
+- [x] Inkomende verzendstatus leeg, inboxkop met echt totaal, laadknop onderaan, geen klantvoorstel bij eigen afzender
+- [x] Gerichte regeltests en gesimuleerde browserproeven op desktop en 375px
+- [ ] Live nieuwe mail/antwoord binnen 30 seconden op Sent, echte ontvangst en threading (geen beschikbare accountsessie bij externe Supabase)
 - [x] Monitoring: geselecteerde mail als actiedoel behouden
 - [x] Monitoring: klantaanmaak niet opnieuw starten bij mailwisseling
 - [x] Monitoring: klantdetails na sluiten gesloten houden
@@ -75,14 +76,14 @@
 - [ ] Controle 1440/1024/375, licht en donker
 
 ## Checkup deel 1 (mail) — open
-- [x] Vastgelopen verzending herstelbaar (2-min lock-timeout → Concepten als mislukt) en mail 60247bfd hersteld
+- [x] Vastgelopen verzending veilig geblokkeerd (2-min lock-timeout → onzeker; geaccepteerde SMTP-mail blijft Verzonden)
 - [x] Geen leveranciers-/modelnaam in AI-toast
 - [ ] Outlook echte internetMessageId opslaan; thread_id/References bij elk antwoord
 - [x] Tijdelijke fouten deactiveren mailbox niet (consecutive_failures, 24u-regel)
 - [ ] Mail + banner 'Opnieuw verbinden' bij uitschakeling; uurlijkse herpoging inactieve mailboxen
 - [x] Inbox paginering voorbij 200 (Meer laden per 100)
-- [ ] Echt totaal in inboxkop
-- [ ] Classificatie: backfill, sent/drafts overslaan, eenmalig
+- [x] Echt totaal in inboxkop
+- [x] Classificatie: backfill, eigen afzenders en sent/drafts/scheduled overslaan, eenmalig
 - [ ] Kleinere punten (send_status inkomend, factuurmelding, generate-reply prompt, handtekening, factuurimport IMAP/Outlook, usage_tracking)
 ## Checkup deel 2 (administratie) — wacht op deel 1
 ## Checkup deel 3 — wacht op deel 1 en 2

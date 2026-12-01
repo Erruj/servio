@@ -33,7 +33,7 @@ export async function classifyPendingEmails(supabase: SupabaseClient, userId?: s
       if (!rows?.length) break;
 
       // Dagelijkse bovengrens per gebruiker
-      const users = [...new Set(rows.map((r: any) => r.user_id))];
+      const users = [...new Set<string>(rows.map((r: {user_id:string}) => r.user_id))];
       const allowed = new Map<string, number>();
       for (const u of users) {
         const { count } = await supabase.from("emails").select("id", { count: "exact", head: true })

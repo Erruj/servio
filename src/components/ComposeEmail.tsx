@@ -105,8 +105,12 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
       supabase.from('emails').select('from_email,to_emails,cc_emails').eq('user_id', user.id).neq('folder', 'drafts').order('received_at', { ascending: false }).limit(500),
       supabase.from('customers').select('email').eq('user_id', user.id).not('email', 'is', null).limit(1000),
       supabase.from('templates').select('id,name,body').eq('user_id', user.id).order('name'),
-    ]).then(([conn, settings, mailPrefs, mailboxPrefs, emails, customers, tmpl]) => {
+      supabase.from('emails').select('send_status,smtp_accepted_at,folder').eq('id',id.current).eq('user_id',user.id).maybeSingle(),
+    ]).then(([conn, settings, mailPrefs, mailboxPrefs, emails, customers, tmpl, delivery]) => {
       if (cancelled) return;
+      if(delivery.error || delivery.data?.smtp_accepted_at || (delivery.data && ['sending','uncertain','sent','queued'].includes(delivery.data.send_status || ''))) {
+        stopped.current=true;setUncertain(true);setSendFailure(t('compose.delivery.uncertain'));
+      }
       const allConnections = provided || (conn.data || []) as unknown as EmailConnection[];
       const active = allConnections.filter(c => c.is_active);
       setConnections(active);
@@ -132,7 +136,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
   useEffect(() => { if (ready && editor.current) editor.current.innerHTML = cleanHtml(latest.current.html); }, [ready]);
   useEffect(() => {
     if (!initialBody || !ready || !editor.current) return;
-    const html = textToComposeHtml(initialBody);
+    const html = textToComposeHtml(compactSignatureInBody(initialBody,signatureByMailbox.current[latest.current.connectionId] || ''));
     editor.current.innerHTML = html;
     patch({ html });
   }, [initialBody]);
@@ -289,7 +293,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
           <Button className="min-h-11 gap-2" disabled={sending || aiBusy || uncertain} onClick={()=>void send()}><Send className="h-4 w-4" />{t(sending ? 'compose.sending' : 'compose.send')}</Button>
           <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" className="h-11 w-11" disabled={sending || aiBusy || uncertain} aria-label={t('mailSchedule.later')}><ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent>{(['tomorrow','monday'] as const).map(kind=><DropdownMenuItem key={kind} onSelect={()=>void send(schedulePreset(kind).toISOString())}>{t(`mailSchedule.${kind}`)}</DropdownMenuItem>)}<DropdownMenuItem onSelect={()=>setScheduleOpen(true)}>{t('mailSchedule.custom')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
           <span className={`text-xs flex-1 ${status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`} role="status">{status ? t(`compose.${status === 'error' ? 'saveError' : status}`) : ''}</span>
-          {status === 'error' && <Button variant="outline" className="min-h-11" onClick={() => save()}>{t('compose.retry')}</Button>}
+          {status === 'error' && <Button variant="outline" className="min-h-11" disabled={sending || uncertain} onClick={() => save()}>{t('compose.retry')}</Button>}
           {icon(t('compose.discard'), Trash2, () => setDiscard(true))}
         </footer>
       </>}
