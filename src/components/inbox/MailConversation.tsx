@@ -19,7 +19,7 @@ export function MailConversation({mail}:{mail:MailItem}){
    {messages.length>1&&<Button variant="ghost" className="min-h-11" onClick={()=>setOpened(all?initiallyOpenMessageIds(messages):messages.map(m=>m.id))}>{t(all?'mailSearch.collapse':'mailSearch.expand')}</Button>}
    {messages.map(message=><div key={message.id} className="py-3">
      {messages.length>1&&<Button variant="ghost" aria-expanded={opened.includes(message.id)} className="w-full min-h-11 h-auto text-left justify-start gap-3" onClick={()=>setOpened(prev=>prev.includes(message.id)?prev.filter(id=>id!==message.id):[...prev,message.id])}><div className="min-w-0 flex-1"><p className="font-semibold truncate">{message.from}</p><p className="font-normal text-xs text-muted-foreground truncate">{buildPreview({bodyText:message.bodyText,snippet:message.snippet})}</p></div><time className="text-xs text-muted-foreground shrink-0">{new Intl.DateTimeFormat(i18n.language,{day:'numeric',month:'short',year:'numeric'}).format(new Date(message.receivedAt))}</time></Button>}
-     {opened.includes(message.id)&&<EmailBodyRenderer key={message.id} bodyHtml={message.bodyHtml} bodyText={message.bodyText||message.body} fromEmail={message.fromEmail}/>}
+     {opened.includes(message.id)&&<EmailBodyRenderer key={message.id} className={message.bodyHtml?'w-full':'mx-auto max-w-[760px]'} bodyHtml={message.bodyHtml} bodyText={message.bodyText||message.body} fromEmail={message.fromEmail}/>}
    </div>)}</>}
  </section>;
 }

@@ -10,6 +10,7 @@ import { registerMailReminderTranslations } from './i18n-mail-reminders';
 import { registerSyncBannerTranslations } from './i18n-sync-banner';
 import { registerMailSenderTranslations } from './i18n-mail-senders';
 import { registerMailSearchTranslations } from './i18n-mail-search';
+import { registerMailServioTranslations } from './i18n-mail-servio';
 
 /**
  * Detect the user's preferred language from:
@@ -3734,5 +3735,6 @@ registerMailSearchTranslations(i18n);
 registerMailPreferenceTranslations(i18n);
 registerMailBusinessTranslations(i18n);
 registerMailCommercialTranslations(i18n);
+registerMailServioTranslations(i18n);
 
 export default i18n;

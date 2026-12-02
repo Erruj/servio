@@ -57,6 +57,7 @@ export function useMailCommercial(mail: MailItem | null) {
    await Promise.all([qc.invalidateQueries({queryKey:['mail-commercial-invoices']}),qc.invalidateQueries({queryKey:['mail-customer']})]);toast.success(t('mailCommercial.paid'));
   }catch{toast.error(t('mailCommercial.error'));}finally{setBusy(false);}
  };
- return {start,markPaid,matchingInvoice,busy,customerLoading:customer.isPending,createRequest,onCreated,extraction,
+ return {start,markPaid,matchingInvoice,busy,customerLoading:customer.isPending,customerId:customer.data?.id||null,createRequest,onCreated,extraction,
+  requestCustomer:()=>{if(!mail||!user||busy)return;setPending(null);setCustomerRequest(v=>({mailId:mail.id,userId:user.id,nonce:(v?.nonce||0)+1}));},
   checkPayment:async()=>{const result=await extraction.refetch();if(result.error){toast.error(t('mailCommercial.error'));return;}if(!customer.data||!result.data||!paymentMatch(invoices.data||[],customer.data.id,result.data))toast.info(t('mailCommercial.noMatch'));}};
 }

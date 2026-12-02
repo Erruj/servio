@@ -1,4 +1,12 @@
 # Roadmap
+## Inbox leesvenster — compacte kop en Servio-balk
+- [x] Compacte kop, metaregel en smalle afbeeldingenmelding zonder overlap
+- [x] Relevante Servio-acties, inklapbare samenvatting en gegroepeerd meer-menu
+- [x] Eén plakkende antwoordbalk met inline opsteller
+- [x] Inklapbare mappenkolom, versleepbare maillijst en mobiele schermscheiding
+- [x] Nieuwe teksten in vijf talen; 33 tests en gesimuleerde browsercontrole op 1512/390/375px, licht/donker
+- [x] Mailinhoud start op 22,5% bij 1512×794; antwoordbalk 56px; mappeninklapping wint 152px
+- [ ] Echte ingelogde accountcontrole (externe Supabase zonder beschikbare accountsessie)
 ## Aparte ronde — Outlook-verzending
 - [x] Graph-acceptatie direct als volledige Verzonden-mail opslaan vóór optionele metadata-opvraag
 - [x] Metadata-opvraag begrensd op 10 seconden; fout/timeout veroorzaakt geen herverzending of mislukte status

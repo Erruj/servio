@@ -31,6 +31,7 @@ interface ComposeEmailProps {
   mail?: MailItem;
   mode?: ComposeMode;
   inline?: boolean;
+  dock?: boolean;
   connections?: EmailConnection[];
   draftId?: string;
   initialDraft?: DraftData;
@@ -49,7 +50,7 @@ export function ComposeEmail(props: ComposeEmailProps) {
   if (!props.open) return null;
   return <ComposerSession key={props.draftId || `${props.mode || 'new'}-${props.mail?.id || props.replyTo?.emailId || props.initialTo || 'new'}`} {...props} />;
 }
-function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail, mode = replyTo ? 'reply' : 'new', inline, connections: provided, draftId, initialDraft, onSaved, initialBody, reminder }: ComposeEmailProps) {
+function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail, mode = replyTo ? 'reply' : 'new', inline, dock, connections: provided, draftId, initialDraft, onSaved, initialBody, reminder }: ComposeEmailProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -259,7 +260,7 @@ function ComposerSession({ onOpenChange, hasConnection, initialTo, replyTo, mail
     } finally { setSending(false); }
   };
   const icon = (label: string, Icon: typeof X, action: () => void) => <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={label} onMouseDown={e => e.preventDefault()} onClick={action}><Icon className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
-  return <TooltipProvider><section data-mail-composer aria-label={t(`compose.${draft.mode}`)} className={expanded ? 'fixed inset-3 sm:inset-10 z-50 bg-card border border-border shadow-elevated rounded-lg flex flex-col' : inline ? 'border border-border rounded-lg bg-card my-4 min-w-0' : 'fixed bottom-20 md:bottom-4 right-2 sm:right-4 left-2 sm:left-auto sm:w-[580px] max-h-[calc(100dvh-100px)] z-40 bg-card border border-border shadow-elevated rounded-lg flex flex-col'}>
+  return <TooltipProvider><section data-mail-composer aria-label={t(`compose.${draft.mode}`)} className={expanded ? 'fixed inset-3 sm:inset-10 z-50 bg-card border border-border shadow-elevated rounded-lg flex flex-col' : dock ? 'w-full min-w-0 border-0 border-t border-border rounded-none bg-card flex flex-col' : inline ? 'border border-border rounded-lg bg-card my-4 min-w-0' : 'fixed bottom-20 md:bottom-4 right-2 sm:right-4 left-2 sm:left-auto sm:w-[580px] max-h-[calc(100dvh-100px)] z-40 bg-card border border-border shadow-elevated rounded-lg flex flex-col'}>
     <header className="flex items-center justify-between border-b border-border px-3 shrink-0">
       <h2 className="font-semibold text-sm truncate">{t(`compose.${draft.mode}`)}</h2>
       <div className="flex">{!inline && icon(t('compose.minimize'), Minus, () => setMinimized(!minimized))}{icon(t(expanded ? 'compose.collapse' : 'compose.expand'), expanded ? Minimize2 : Maximize2, () => { setExpanded(!expanded); setMinimized(false); })}{icon(t('compose.close'), X, () => { void close(); })}</div>

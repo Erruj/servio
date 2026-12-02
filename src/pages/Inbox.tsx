@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense, useCallback, useMemo } from 'react';
+import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { MailItem } from '@/types';
 import { Sidebar } from '@/components/Sidebar';
@@ -22,6 +23,7 @@ import { emailToMailItem } from '@/types/email';
 import { useInboxShortcuts, useMailShortcutPrefs } from '@/hooks/useInboxShortcuts';
 import { INBOX_KEYS, runBulkMailAction, type BulkMailAction, type InboxCommand } from '@/lib/inbox-controls';
 import { canReplyAll, type ComposeMode } from '@/lib/mail-compose';
+import { clampMailListWidth } from '@/lib/mail-servio';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Helmet } from 'react-helmet-async';
 import { ToastAction } from '@/components/ui/toast';
@@ -58,13 +60,45 @@ const Inbox = () => {
   const [composeRequest, setComposeRequest] = useState<{id: string; mode: ComposeMode; nonce: number}>();
   const displayedMailsRef = useRef<MailItem[]>([]);
   const onDisplayedMails = useCallback((items: MailItem[]) => { displayedMailsRef.current = items; }, []);
-  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
+  const [mailListWidth, setMailListWidth] = useState(300);
+  const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   useEffect(() => {
-    const mql = window.matchMedia('(min-width: 1024px)');
+    if (!user?.id) return;
+    const saved = Number(localStorage.getItem(`servio_mail_list_width_${user.id}`));
+    setMailListWidth(Number.isFinite(saved) && saved >= 260 && saved <= 420 ? saved : 300);
+  }, [user?.id]);
+  useEffect(() => {
+    const mql = window.matchMedia('(min-width: 768px)');
     const onChange = () => setIsDesktop(mql.matches);
     mql.addEventListener('change', onChange);
     return () => mql.removeEventListener('change', onChange);
   }, []);
+  const saveListWidth = useCallback((width: number) => {
+    if (user?.id) localStorage.setItem(`servio_mail_list_width_${user.id}`, String(width));
+  }, [user?.id]);
+  const startListResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    resizeRef.current = { startX: event.clientX, startWidth: mailListWidth };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const resizeList = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!resizeRef.current) return;
+    setMailListWidth(clampMailListWidth(resizeRef.current.startWidth + event.clientX - resizeRef.current.startX));
+  };
+  const stopListResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!resizeRef.current) return;
+    resizeRef.current = null;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    saveListWidth(mailListWidth);
+  };
+  const resizeListWithKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+    event.preventDefault();
+    const width = event.key === 'Home' ? 300 : clampMailListWidth(mailListWidth + (event.key === 'ArrowRight' ? 20 : -20));
+    setMailListWidth(width);
+    saveListWidth(width);
+  };
   const syncIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { connections, hasConnections, syncEmails, isLoading: connectionsLoading, refetch: refetchConnections } = useEmailConnections();
@@ -273,7 +307,7 @@ const Inbox = () => {
     if (mails.length > 0 && !selectedMail && !hasAutoSelectedRef.current) {
       hasAutoSelectedRef.current = true;
       // Only auto-select on desktop; mobile shows list first
-      if (window.matchMedia('(min-width: 1024px)').matches) {
+      if (window.matchMedia('(min-width: 768px)').matches) {
         const lastId = localStorage.getItem('servio_inbox_last_email');
         const restored = lastId ? mails.find(m => m.id === lastId) : null;
         const candidate = restored || mails[0];
@@ -400,9 +434,9 @@ const Inbox = () => {
           ) : (
             <div className="flex-1 flex overflow-hidden">
               {/* Desktop */}
-              <div className="hidden lg:flex flex-1">
+              <div className="hidden md:flex flex-1">
                 <FolderNav view={view} counts={counts} onChange={handleViewChange} />
-                <div className="w-[340px] min-w-[340px] flex flex-col border-r border-border/60">
+                <div className="relative flex shrink-0 flex-col border-r border-border/60" style={{ width: mailListWidth }}>
                   {folderToolbar}
                   {/* Priority Inbox - top 3 urgent unread */}
                   {(() => {
@@ -439,19 +473,34 @@ const Inbox = () => {
                     <MailList serverSearch totalCount={view==='inbox'?counts?.inbox_total:counts?.[view]} hasMore={hasMore} loadingMore={isLoadingMore} onLoadMore={()=>void loadMore()} title={t(`mailFolders.${view}`)} mails={visibleMails} selectedMailId={selectedMail?.id} onSelectMail={handleMailSelect} searchQuery={searchQuery} filter={filter} className="h-full"
                       onMarkAsRead={(ids) => markMultipleAsRead(ids).catch(failToast)} onMarkAsUnread={(ids) => markMultipleAsUnread(ids).catch(failToast)} onDeleteMultiple={deleteMultiple} onToggleStar={handleToggleStar} onBulkAction={handleBulkAction} onDisplayedMails={onDisplayedMails} focusedMailId={focusedMailId} />
                   </div>
+                  <div
+                    role="separator"
+                    aria-label={t('mailServio.resizeList')}
+                    aria-orientation="vertical"
+                    aria-valuemin={260}
+                    aria-valuemax={420}
+                    aria-valuenow={mailListWidth}
+                    tabIndex={0}
+                    className="absolute -right-1 top-0 z-20 h-full w-2 cursor-col-resize touch-none focus-visible:bg-primary/20"
+                    onPointerDown={startListResize}
+                    onPointerMove={resizeList}
+                    onPointerUp={stopListResize}
+                    onPointerCancel={stopListResize}
+                    onKeyDown={resizeListWithKeyboard}
+                  />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <Suspense fallback={<div className="h-full bg-card flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
                     {isDesktop && <MailDetail mail={currentMail} className="h-full" actions={mailActions} connections={connections} onDraftSaved={refetchEmails} composeRequest={composeRequest} />}
                   </Suspense>
                 </div>
               </div>
               {/* Mobile */}
-              <div className="lg:hidden flex-1 flex flex-col overflow-hidden">
+              <div className="md:hidden flex-1 flex flex-col overflow-hidden">
                 {selectedMail ? (
                   <div className="flex-1 flex flex-col min-w-0">
                     <div className="p-3 border-b border-border flex items-center justify-between gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setSelectedMail(null)}>← Terug</Button>
+                      <Button variant="ghost" className="min-h-11" onClick={() => setSelectedMail(null)}>← {t('mailServio.back')}</Button>
                       {hasConnections && (
                         <Button variant="outline" size="sm" onClick={handleSync} disabled={isSyncing}>
                           {isSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

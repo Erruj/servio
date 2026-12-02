@@ -236,8 +236,8 @@ export function EmailBodyRenderer({ bodyHtml, bodyText, className = '', fromEmai
     const cleanText = looksLikeMarkup ? stripToPlainText(content) : fixEnc(content);
     const { main, quoted } = splitQuotedReply(cleanText);
     return (
-      <div className={`bg-secondary/30 rounded-xl p-4 ${className}`}>
-        <pre className="whitespace-pre-wrap text-foreground leading-relaxed font-sans text-sm">{main}</pre>
+      <div className={`${className}`}>
+        <pre className="whitespace-pre-wrap text-foreground leading-[1.65] font-sans text-[15px]">{main}</pre>
         {quoted && (
           <div className="mt-3">
             <Button variant="ghost" size="icon" aria-expanded={showQuoted} aria-label={t(showQuoted?'mailSearch.hideQuotes':'mailSearch.quotes')} title={t(showQuoted?'mailSearch.hideQuotes':'mailSearch.quotes')} onClick={() => setShowQuoted(v => !v)} className="h-11 w-11 text-muted-foreground hover:text-foreground">
@@ -255,23 +255,23 @@ export function EmailBodyRenderer({ bodyHtml, bodyText, className = '', fromEmai
   return (
     <div className={className}>
       {hasExternalImages && !wantImages && prefs.loaded && (
-        <div className="flex flex-wrap items-center gap-2 bg-muted/40 rounded-lg px-3 py-2 mb-3 text-[13px]">
-          <Shield className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          <span className="text-muted-foreground flex-1 min-w-[180px]">
-            {prefs.mode === 'never' ? t('emailView.imagesNever') : t('emailView.imagesBlocked')}
+        <div className="flex min-h-8 items-center gap-1.5 mb-3 text-xs whitespace-nowrap overflow-x-auto">
+          <Shield className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+          <span className="text-muted-foreground">
+            {prefs.mode === 'never' ? t('emailView.imagesNeverCompact') : t('emailView.imagesBlockedCompact')}
           </span>
           {prefs.mode !== 'never' && (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setShowOnce(true)} className="text-[13px] h-8">
-                <ImageIcon className="h-3.5 w-3.5 mr-1" />{t('emailView.showImages')}
+              <Button variant="ghost" size="sm" onClick={() => setShowOnce(true)} className="text-xs h-8 px-1.5">
+                <ImageIcon className="h-3.5 w-3.5 mr-1" />{t('emailView.showImagesCompact')}
               </Button>
               {sender && (
-                <Button variant="ghost" size="sm" className="text-[13px] h-8"
+                <Button variant="ghost" size="sm" className="text-xs h-8 px-1.5"
                   onClick={() => prefs.trustSender.mutate(sender, {
                     onSuccess: () => toast.success(t('emailView.senderTrusted', { sender })),
                     onError: (e) => toast.error((e as Error).message),
                   })}>
-                  <UserCheck className="h-3.5 w-3.5 mr-1" />{t('emailView.alwaysForSender', { sender })}
+                  <UserCheck className="h-3.5 w-3.5 mr-1" />{t('emailView.alwaysForSenderCompact')}
                 </Button>
               )}
             </>
@@ -279,7 +279,7 @@ export function EmailBodyRenderer({ bodyHtml, bodyText, className = '', fromEmai
         </div>
       )}
 
-      <div className="relative bg-secondary/30 rounded-xl overflow-hidden p-4">
+      <div className="relative overflow-hidden">
         <iframe
           ref={iframeRef}
           sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
