@@ -1,5 +1,5 @@
 import {assertEquals} from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import {classifyPendingEmails} from '../_shared/classify.ts';
+import {classifyPendingEmails,isNewsletter} from '../_shared/classify.ts';
 
 function classificationStore(alreadyToday=0) {
   const classified:string[]=[];const limits:number[]=[];
@@ -28,4 +28,8 @@ Deno.test('classification daily cap of 500 prevents additional processing',async
  const store=classificationStore(500);
  const result=await classifyPendingEmails(store.db as unknown as Parameters<typeof classifyPendingEmails>[0]);
  assertEquals(result.classified,0);assertEquals(store.classified,[]);
+});
+Deno.test('compact classification recognises unsubscribe headers without HTML',()=>{
+ assertEquals(isNewsletter({from_email:'business@example.nl',list_unsubscribe:'<https://example.nl/unsubscribe>',body_text:null}),true);
+ assertEquals(isNewsletter({from_email:'business@example.nl',body_text:'An ordinary request'}),false);
 });

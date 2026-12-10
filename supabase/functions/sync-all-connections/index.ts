@@ -7,14 +7,11 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { classifyPendingEmails } from "../_shared/classify.ts";
 import { isCronAuthorized, recordCronHealth } from "../_shared/security.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const CRON_SECRET = Deno.env.get("CRON_SECRET")!;
 
 const BATCH_SIZE = 3;
@@ -59,7 +56,7 @@ serve(async (req) => {
               headers: {
                 "Content-Type": "application/json",
                 "x-cron-secret": CRON_SECRET,
-                apikey: SERVICE_ROLE_KEY,
+                apikey: ANON_KEY,
               },
               body: JSON.stringify({ connection_id: conn.id }),
             });
@@ -73,6 +70,7 @@ serve(async (req) => {
               connection_id: conn.id,
               status: inner?.status || "success",
               inserted_count: inner?.inserted_count ?? 0,
+              updated_count: inner?.updated_count ?? 0,
               error: inner?.error,
             };
           } catch (e) {
@@ -108,11 +106,12 @@ serve(async (req) => {
 
     const succeeded = results.filter((r) => r.status === "success").length;
     const inserted = results.reduce((t, r) => t + (Number(r.inserted_count) || 0), 0);
-    console.log(`[sync-all-connections] Klaar: ${succeeded}/${results.length} geslaagd, ${inserted} nieuwe e-mail(s)`);
+    const updated = results.reduce((t, r) => t + (Number(r.updated_count) || 0), 0);
+    console.log(`[sync-all-connections] Klaar: ${succeeded}/${results.length} geslaagd, ${inserted} nieuwe e-mail(s), ${updated} gewijzigde vlaggen`);
 
     await recordCronHealth("sync-all-connections", succeeded === results.length ? undefined : `${results.length - succeeded} van ${results.length} mailboxen mislukt`);
     return new Response(
-      JSON.stringify({ success: true, total: results.length, succeeded, new_emails: inserted, classification, results }),
+      JSON.stringify({ success: true, total: results.length, succeeded, new_emails: inserted, updated_emails: updated, classification, results }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
