@@ -21,6 +21,11 @@ test('expired Outlook cursor restarts enumeration without deleting cached mail',
 test('Graph checkpoint refuses external hosts and credential URLs',()=>{
  expect(()=>graphLink('https://attacker.invalid/v1.0/me/mailFolders/inbox/messages/delta')).toThrow();expect(()=>graphLink('https://user:pass@graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta')).toThrow();
 });
+test('Graph checkpoint accepts Microsoft OData delta-link notation and casing',()=>{
+ const value="https://graph.microsoft.com/v1.0/me/mailfolders('inbox')/messages/delta?$skiptoken=opaque";
+ expect(graphLink(value)).toBe(value);
+ expect(graphLink("https://graph.microsoft.com/v1.0/users('owner')/mailFolders('folder')/messages/delta?$deltatoken=opaque")).toContain('graph.microsoft.com');
+});
 test('failed provider fetch yields no checkpoint to save',async()=>{
  const request=(async()=>new Response('failure',{status:503})) as typeof fetch;
  await expect(fetchOutlookDelta('test',{},new Set(),200,request)).rejects.toThrow();

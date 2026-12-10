@@ -13,7 +13,9 @@ export function processedUidCheckpoint(candidates:number[],processed:Set<number>
 }
 export function graphLink(value:string) {
   const url=new URL(value);
-  if(url.origin!=='https://graph.microsoft.com'||!/^\/v1\.0\/me\/mailFolders\/[^/]+\/messages\/delta$/.test(url.pathname)||url.username||url.password) throw new Error('Ongeldige Outlook-synchronisatiekoppeling.');
+  // Graph returns both slash paths and OData paths (mailFolders('inbox')).
+  const deltaPath=/^\/v1\.0\/(?:me|users(?:\/[^/]+|\('[^']+'\)))\/mailFolders(?:\/[^/]+|\('[^']+'\))\/messages\/delta$/i;
+  if(url.origin!=='https://graph.microsoft.com'||!deltaPath.test(url.pathname)||url.username||url.password) throw new Error('Ongeldige Outlook-synchronisatiekoppeling.');
   return url.toString();
 }
 export async function fetchOutlookDelta(accessToken:string,state:ProviderState,known:Set<string>,limit=200,request:typeof fetch=fetch) {
