@@ -8,10 +8,11 @@ const MAX_BATCHES = 1;     // maximaal 25 mails per run
 const DAILY_CAP = 500;     // mails per gebruiker per dag
 export const CATEGORIES = ["Klant", "Vraag", "Klacht", "Factuur", "Offerte", "Technisch", "Intern", "Nieuwsbrief", "Overig"];
 
-export function isNewsletter(e: { from_email?: string; body_text?: string | null; body_html?: string | null; labels?: string[] | null }) {
+export function isNewsletter(e: { from_email?: string; body_text?: string | null; snippet?: string | null; list_unsubscribe?: string | null; labels?: string[] | null }) {
+  if(e.list_unsubscribe) return true;
   const from = (e.from_email || "").toLowerCase();
   if (/(^|[._-])(no-?reply|do-?not-?reply|newsletter|nieuwsbrief|mailer|marketing|news|info@mail\.|notifications?)([._@-]|$)/.test(from)) return true;
-  const body = `${e.body_text || ""} ${e.body_html || ""}`.toLowerCase();
+  const body = `${e.body_text || ""} ${e.snippet || ""}`.toLowerCase();
   return /list-unsubscribe|unsubscribe|uitschrijven|afmelden voor (deze|onze) (nieuwsbrief|mails)/.test(body);
 }
 

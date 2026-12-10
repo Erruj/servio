@@ -1,13 +1,15 @@
 import { shouldDeactivateConnection } from "./failure-policy.ts";
-import { chunkIds } from "./message-state.ts";
+import { scanImap } from "./imap-sync.ts";
+import { persistMessages } from "./persistence.ts";
+import { fetchOutlookDelta, type ImapState, type ProviderState } from "./incremental-sync.ts";
 import {processVacationReplies} from '../_shared/mail-vacation.ts';
 import {suppressAutomaticReply} from '../_shared/vacation-rules.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { safeLogBody, isCronAuthorized, recordCronHealth } from "../_shared/security.ts";
 import { classifyPendingEmails } from '../_shared/classify.ts';
-import { mailboxUpdate, OUTLOOK_MESSAGE_FIELDS, parseOutlookMessage } from "./message-state.ts";
-import { unsubscribeHeaders, newSenderMail } from './sender-rules.ts';
+
+import { unsubscribeHeaders } from './sender-rules.ts';
 import { applyMailboxAction } from '../_shared/mailbox-actions.ts';
 
 const corsHeaders = {
@@ -114,21 +116,6 @@ async function fetchGmailMessages(accessToken: string, options: GmailFetchOption
 }
 
 // ─── Outlook Fetch ───────────────────────────────────────────────────────
-
-async function fetchOutlookMessages(accessToken: string, maxResults = 50, since?: string) {
-  const filter = since ? `&$filter=receivedDateTime ge ${since}` : "";
-  let url: string | null =
-    `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=${Math.min(maxResults, 100)}&$orderby=receivedDateTime desc&$select=${OUTLOOK_MESSAGE_FIELDS}${filter}`;
-  const all: any[] = [];
-  while (url && all.length < maxResults) {
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (!response.ok) throw new Error(`Outlook API error [${response.status}]: ${await response.text()}`);
-    const data = await response.json();
-    all.push(...(data.value || []));
-    url = data["@odata.nextLink"] || null;
-  }
-  return all.slice(0, maxResults);
-}
 
 // ─── Gmail/Outlook Parsers ───────────────────────────────────────────────
 
@@ -237,8 +224,9 @@ async function fetchImapEmails(
   password: string,
   useSsl: boolean,
   maxResults: number,
-  lastSyncAt: string | null
-): Promise<any[]> {
+  previous: ImapState,
+  known: Set<string>
+): Promise<{messages: any[]; state: ImapState}> {
   // Add connection timeout
   const connectWithTimeout = async () => {
     const connectPromise = (useSsl || port === 993)
@@ -253,6 +241,7 @@ async function fetchImapEmails(
   };
 
   const conn = await connectWithTimeout();
+  const socketDeadline=setTimeout(()=>{try{conn.close();}catch{/* already closed */}},120000);
 
   const reader = new ImapReader(conn);
   const enc = new TextEncoder();
@@ -293,83 +282,18 @@ async function fetchImapEmails(
     const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     await sendCmd(`LOGIN "${esc(email)}" "${esc(password)}"`);
 
-    // Select INBOX
-    await sendCmd("SELECT INBOX");
-
-    // Search for messages
-    let searchCriteria = "ALL";
-    if (lastSyncAt) {
-      const sinceDate = new Date(new Date(lastSyncAt).getTime() - 24 * 60 * 60 * 1000);
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      searchCriteria = `SINCE ${sinceDate.getDate()}-${months[sinceDate.getMonth()]}-${sinceDate.getFullYear()}`;
-    }
-
-    const searchResult = await sendCmd(`UID SEARCH ${searchCriteria}`);
-    const searchLine = searchResult.lines.find((l) => l.startsWith("* SEARCH"));
-    const uids = searchLine
-      ? searchLine.substring(9).trim().split(/\s+/).filter(Boolean).map(Number).filter((n) => !isNaN(n))
-      : [];
-
-    if (uids.length === 0) {
-      await sendCmd("LOGOUT").catch(() => {});
-      conn.close();
-      return [];
-    }
-
-    // Take most recent UIDs (highest UIDs = newest)
-    const targetUids = uids.sort((a, b) => b - a).slice(0, maxResults);
-
-    // Fetch messages in batches
-    const messages: any[] = [];
-
-    for (let i = 0; i < targetUids.length; i += 10) {
-      const batch = targetUids.slice(i, i + 10);
-      const uidRange = batch.join(",");
-
-      const fetchResult = await sendCmd(`UID FETCH ${uidRange} (UID FLAGS INTERNALDATE BODY.PEEK[])`);
-
-      // Parse FETCH responses
-      let currentMeta = "";
-      let currentLiteral: Uint8Array | null = null;
-
-      for (let li = 0; li < fetchResult.lines.length; li++) {
-        const line = fetchResult.lines[li];
-        if (line.startsWith(`T${tagNum} `)) break;
-
-        const fetchMatch = line.match(/^\* \d+ FETCH \(/);
-        if (fetchMatch) {
-          // Process previous message if exists
-          if (currentLiteral) {
-            const parsed = processImapMessage(currentMeta, currentLiteral);
-            if (parsed) messages.push(parsed);
-          }
-          currentMeta = line;
-          currentLiteral = null;
-        } else if (currentMeta) {
-          currentMeta += " " + line;
-        }
-
-        // Check for literal data
-        if (fetchResult.literals.has(li)) {
-          currentLiteral = fetchResult.literals.get(li)!;
-        }
-      }
-
-      // Process last message
-      if (currentLiteral) {
-        const parsed = processImapMessage(currentMeta, currentLiteral);
-        if (parsed) messages.push(parsed);
-      }
-    }
+    const result=await scanImap(sendCmd,previous,known,maxResults,processImapMessage);
 
     // Logout
     await sendCmd("LOGOUT").catch(() => {});
     conn.close();
 
-    return messages;
+    return result;
   } catch (error) {
     try { conn.close(); } catch { /* ignore */ }
     throw error;
+  } finally {
+    clearTimeout(socketDeadline);
   }
 }
 
@@ -613,72 +537,6 @@ function decodeRFC2047(str: string): string {
 }
 
 // ─── Persist Messages ────────────────────────────────────────────────────
-
-async function persistMessages(
-  supabase: SupabaseClient<any>,
-  connection: { id: string; user_id: string },
-  messages: any[]
-): Promise<{ insertedCount: number; updatedCount: number; insertedExternalIds: string[] }> {
-  if (messages.length === 0) return { insertedCount: 0, updatedCount: 0, insertedExternalIds: [] };
-
-  const externalIds = [...new Set(messages.map((m) => m.external_id).filter(Boolean))];
-
-  // Provider IDs (vooral Graph) zijn lang; één .in()-lijst maakt de URL te lang. Zoek daarom in batches.
-  const existingRows: any[] = [];
-  for (const ids of chunkIds(externalIds)) {
-    const { data, error: existingError } = await supabase
-      .from("emails")
-      .select("id, external_id, is_read, inbox_returned_at")
-      .eq("connection_id", connection.id)
-      .in("external_id", ids);
-    if (existingError) throw new Error(`Failed to lookup existing emails: ${existingError.message}`);
-    existingRows.push(...(data || []));
-  }
-
-  const existingByExternalId = new Map((existingRows || []).map((row: any) => [row.external_id, row]));
-
-  const inserts: any[] = [];
-  const updates: any[] = [];
-  const {data:blockedRows,error:blockedError}=await supabase.from('blocked_senders').select('sender_email').eq('user_id',connection.user_id);
-  if(blockedError) throw new Error('Geblokkeerde afzenders konden niet worden geladen.');
-  const blocked=new Set<string>((blockedRows||[]).map((r:any)=>r.sender_email));
-
-  for (const message of messages) {
-    const baseRecord = { ...message, user_id: connection.user_id, connection_id: connection.id };
-    const existing = existingByExternalId.get(message.external_id) as any;
-    if (existing) {
-      // Gelezen/ster komen uit de echte mailbox (Servio-acties gaan via mail-action eerst
-      // naar de mailbox). De map (folder) wordt nooit door de sync aangepast, zodat een
-      // in Servio gearchiveerde of verwijderde mail niet terug in de inbox komt.
-      // Eigen labels blijven in Servio; providerlabels worden alleen bij import gezet.
-      updates.push({ ...mailboxUpdate(baseRecord, !!existing.inbox_returned_at && !existing.is_read), id: existing.id });
-    } else {
-      inserts.push(newSenderMail(baseRecord,blocked));
-    }
-  }
-
-  const chunkSize = 100;
-  for (let i = 0; i < inserts.length; i += chunkSize) {
-    const chunk = inserts.slice(i, i + chunkSize);
-    const { error } = await supabase.from("emails").insert(chunk as any);
-    if (error) throw new Error(`Failed to insert emails: ${error.message}`);
-  }
-  for (let i = 0; i < updates.length; i += chunkSize) {
-    const chunk = updates.slice(i, i + chunkSize);
-    // UPDATE (not UPSERT): omitted fields must stay untouched, not receive insert defaults.
-    const results = await Promise.all(chunk.map(({ id, ...update }) =>
-      supabase.from("emails").update(update).eq("id", id).eq("connection_id", connection.id)
-    ));
-    const failed = results.find(({ error }) => error);
-    if (failed?.error) throw new Error(`Failed to update emails: ${failed.error.message}`);
-  }
-
-  return {
-    insertedCount: inserts.length,
-    updatedCount: updates.length,
-    insertedExternalIds: inserts.map((m) => m.external_id).filter(Boolean),
-  };
-}
 
 // ─── Auto-process invoice/receipt attachments (Gmail only) ──────────────
 
@@ -937,7 +795,18 @@ serve(async (req) => {
 
     for (const connection of connections) {
       const autoProcessAttachments = autoProcessMap.get(connection.user_id) ?? false;
+      const lockToken=crypto.randomUUID();
+      const {data:claimed,error:claimError}=await supabase.rpc('claim_mail_sync',{_connection_id:connection.id,_token:lockToken});
+      if(claimError) throw claimError;
+      if(!claimed?.length){results.push({connection_id:connection.id,status:'success',fetched_count:0,inserted_count:0,updated_count:0,already_syncing:true});continue;}
+      const oldState=(claimed[0].provider_state || {}) as ProviderState;
+      let nextState:ProviderState=forceFullSync?{}:oldState;
       try {
+        const known=new Set<string>();
+        for(let offset=0;;offset+=1000){
+          const {data,error}=await supabase.from('emails').select('external_id').eq('connection_id',connection.id).eq('user_id',connection.user_id).order('id').range(offset,offset+999);
+          if(error)throw error;for(const row of data || [])known.add(row.external_id);if((data?.length || 0)<1000)break;
+        }
         let messages: any[] = [];
         let gmailRawByExternalId: Map<string, any> | null = null;
         let gmailAccessToken: string | null = null;
@@ -982,12 +851,8 @@ serve(async (req) => {
               gmailRawByExternalId = new Map(rawMessages.map((m: any) => [m.id, m]));
             }
           } else {
-            const maxResults = connection.last_sync_at && !forceFullSync ? INCREMENTAL_SYNC_LIMIT : INITIAL_SYNC_LIMIT;
-            console.log(`[sync-emails] Outlook fetch | max=${maxResults}`);
-            const initial = !connection.last_sync_at || forceFullSync;
-            const since = initial ? new Date(Date.now() - 30 * 86400000).toISOString() : undefined;
-            const rawMessages = await fetchOutlookMessages(accessToken, maxResults, since);
-            messages = rawMessages.map(parseOutlookMessage);
+            const fetched=await fetchOutlookDelta(accessToken,nextState,known,INCREMENTAL_SYNC_LIMIT);
+            messages=fetched.messages;nextState=fetched.state;
           }
         } else if (connection.provider === "imap") {
           // IMAP-based provider
@@ -1001,15 +866,17 @@ serve(async (req) => {
 
           console.log(`[sync-emails] IMAP fetch for ${connection.email_address} | mode=${hasPreviousSync ? "incremental" : "full"} | max=${maxResults}`);
 
-          messages = await fetchImapEmails(
+          const fetched = await fetchImapEmails(
             connection.imap_host,
             connection.imap_port || 993,
             connection.email_address,
             password,
             connection.use_ssl !== false,
             maxResults,
-            hasPreviousSync ? connection.last_sync_at : null
+            nextState.imap || {},
+            known
           );
+          messages=fetched.messages;nextState={...nextState,imap:fetched.state};
         } else {
           throw new Error(`Unsupported provider: ${connection.provider}`);
         }
@@ -1050,6 +917,10 @@ serve(async (req) => {
           if (autoProcessedDocs > 0) console.log(`[sync-emails] Auto-processed ${autoProcessedDocs} attachment(s) for ${connection.email_address}`);
         }
 
+        // Checkpoint only after all mail writes succeeded. Failed runs safely replay.
+        const {data:savedState,error:stateError}=await supabase.from('mail_sync_state').update({provider_state:nextState}).eq('connection_id',connection.id).eq('lock_token',lockToken).select('connection_id');
+        if(stateError)throw stateError;
+        if(!savedState?.length)throw new Error('Een nieuwere synchronisatie heeft deze ronde overgenomen.');
         await supabase
           .from("email_connections")
           .update({ last_sync_at: new Date().toISOString(), sync_error: null, is_active: true, consecutive_failures: 0, first_failure_at: null })
@@ -1077,6 +948,8 @@ serve(async (req) => {
           .eq("id", connection.id);
 
         results.push({ connection_id: connection.id, status: "error", error: errorMessage });
+      } finally {
+        await supabase.from('mail_sync_state').update({locked_until:null,lock_token:null}).eq('connection_id',connection.id).eq('lock_token',lockToken);
       }
     }
 

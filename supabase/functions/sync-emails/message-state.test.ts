@@ -27,7 +27,7 @@ describe("mail sync state", () => {
       saved = { ...saved, ...update };
       saved = { ...saved, ...update };
       expect(saved.labels).toEqual(["Klant", "Opvolgen"]);
-      expect(saved.subject).toBe("Nieuwe inhoud");
+      expect(saved.subject).toBe("Oud");
     }
   });
 
@@ -37,5 +37,12 @@ describe("mail sync state", () => {
     for (const folder of ["archive", "trash"]) {
       expect({ folder, ...update }.folder).toBe(folder);
     }
+  });
+  test("existing message content and identities are never rewritten", () => {
+    expect(mailboxUpdate({body_html:'large',body_text:'text',subject:'changed',from_email:'sender',to_emails:['a'],message_id:'id',received_at:'date',is_read:false,is_starred:true})).toEqual({is_read:false,is_starred:true});
+  });
+  test("sparse delta records do not clear omitted flags", () => {
+    expect(mailboxUpdate({is_read:true})).toEqual({is_read:true});
+    expect(mailboxUpdate({external_id:'id'})).toEqual({});
   });
 });

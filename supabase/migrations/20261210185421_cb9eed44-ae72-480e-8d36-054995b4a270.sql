@@ -1,0 +1,1 @@
+CREATE POLICY "Service manages mailbox sync checkpoints" ON public.mail_sync_state FOR ALL TO service_role USING (true) WITH CHECK (true);

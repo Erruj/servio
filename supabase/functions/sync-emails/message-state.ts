@@ -29,8 +29,9 @@ export function parseOutlookMessage(msg: any) {
 
 // Omit Servio-owned fields entirely: reading and merging them would race with edits.
 export function mailboxUpdate(record: Record<string, unknown>, preserveReminderUnread = false) {
-  const { folder: _folder, labels: _labels, ...update } = record;
-  if (preserveReminderUnread) delete update.is_read;
+  const update: Record<string, boolean> = {};
+  if (!preserveReminderUnread && typeof record.is_read === 'boolean') update.is_read = record.is_read;
+  if (typeof record.is_starred === 'boolean') update.is_starred = record.is_starred;
   return update;
 }
 /** Lange provider-ID's (Graph) in kleine porties, zodat een .in()-lookup de URL-limiet niet raakt. */
