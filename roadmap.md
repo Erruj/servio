@@ -1,4 +1,11 @@
 # Roadmap
+## Disk IO — mailsync en herinneringen
+- [ ] Alleen nieuwe inhoud opslaan; bestaande lees-/sterwijzigingen vergelijken en bundelen
+- [ ] IMAP UID/FLAGS/MODSEQ en Outlook delta met veilige checkpoints
+- [ ] Herinneringen via gerichte indexes en snelle lege controle; vijfminutencron controleren
+- [ ] Realtime/publicatie en compacte classificatie/backfill controleren
+- [ ] Cronlogs zeven dagen bewaren; onderhoud en regressietests
+- [ ] Twee uur nameting en echte mailbox-/inboxproef
 ## Inbox leesvenster — compacte kop en Servio-balk
 - [x] Compacte kop, metaregel en smalle afbeeldingenmelding zonder overlap
 - [x] Relevante Servio-acties, inklapbare samenvatting en gegroepeerd meer-menu
