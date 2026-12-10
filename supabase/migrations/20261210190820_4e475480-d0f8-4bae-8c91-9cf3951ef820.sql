@@ -1,0 +1,1 @@
+REVOKE ALL ON public.mail_sync_state FROM PUBLIC,anon,authenticated; GRANT ALL ON public.mail_sync_state TO service_role;
