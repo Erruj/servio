@@ -4,7 +4,7 @@
 // Auth: vereist CRON_SECRET in de x-cron-secret header (of Authorization: Bearer <CRON_SECRET>).
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyPendingEmails } from "../_shared/classify.ts";
 import { isCronAuthorized, recordCronHealth } from "../_shared/security.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
