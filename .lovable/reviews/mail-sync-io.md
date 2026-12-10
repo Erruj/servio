@@ -13,3 +13,6 @@ Echte sync 19:05:48 UTC: vier actieve mailboxen succesvol, nul inserts en nul ma
 
 ## Nameting
 Query Performance reset bevestigd op **2026-12-10 19:06:57.042292 UTC**. Meet de nieuwe top vijf pas na **21:06:57 UTC** via supabase.slow_queries en de herinneringen/Realtimetellingen via read_query. Controleer sync-emails/sync-all-connections logs en cronstatus. Er loopt een eerste begrensde achtergrondwacht, daarna moet een tweede wacht de resterende tijd overbruggen. Rapporteer het daadwerkelijk verstreken meetvenster en geen voorspelde besparing. Geen AI-modellen wijzigen: de eerdere modelvraag werd gesloten zonder goedkeuring. Niet publiceren.
+
+## Resultaat nameting (2 uur)
+Top: external_id-lookup 62 calls 3.143 ms; ongelezen-lijst 53 calls 1.135 ms; spam-move 3 calls 992 ms; insert 2 calls 671 ms. Herinneringen 24 runs, sync 8 runs, 0 fouten.

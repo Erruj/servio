@@ -5,7 +5,7 @@
 - [x] Herinneringen via gerichte indexes en snelle lege controle; één vijfminutencron, SQL-snooze/opvolgingstests geslaagd
 - [x] Realtime: emails al buiten publicatie; eigenaarfilters en refetch na sync behouden. Compacte classificatie/backfill gecontroleerd
 - [x] Cronlogs zeven dagen bewaren; VACUUM ANALYZE uitgevoerd, 35 sync- en 3 classificatietests, Deno-check geslaagd
-- [ ] Twee-uursnameting vanaf 2026-12-10 19:06:57 UTC; Query Performance gereset, nameting volgt na 21:06:57 UTC
+- [x] Twee-uursnameting 19:06:57–21:06:57 UTC: zwaarste query 3,1 s totaal (was 18.099 s); cron 24+8 runs, 0 fouten
 - [ ] Echte ingelogde inbox-/actieproef (externe Supabase zonder beschikbare accountsessie); provider-sync wel 4/4 geslaagd
 ## Inbox leesvenster — compacte kop en Servio-balk
 - [x] Compacte kop, metaregel en smalle afbeeldingenmelding zonder overlap
