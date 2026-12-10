@@ -1,11 +1,12 @@
 # Roadmap
 ## Disk IO — mailsync en herinneringen
-- [ ] Alleen nieuwe inhoud opslaan; bestaande lees-/sterwijzigingen vergelijken en bundelen
-- [ ] IMAP UID/FLAGS/MODSEQ en Outlook delta met veilige checkpoints
-- [ ] Herinneringen via gerichte indexes en snelle lege controle; vijfminutencron controleren
-- [ ] Realtime/publicatie en compacte classificatie/backfill controleren
-- [ ] Cronlogs zeven dagen bewaren; onderhoud en regressietests
-- [ ] Twee uur nameting en echte mailbox-/inboxproef
+- [x] Alleen nieuwe inhoud opslaan; bestaande lees-/sterwijzigingen vergelijken en bundelen
+- [x] IMAP UID/FLAGS/MODSEQ en Outlook delta met veilige checkpoints; echte nul-update-ronde op vier mailboxen
+- [x] Herinneringen via gerichte indexes en snelle lege controle; één vijfminutencron, SQL-snooze/opvolgingstests geslaagd
+- [x] Realtime: emails al buiten publicatie; eigenaarfilters en refetch na sync behouden. Compacte classificatie/backfill gecontroleerd
+- [x] Cronlogs zeven dagen bewaren; VACUUM ANALYZE uitgevoerd, 35 sync- en 3 classificatietests, Deno-check geslaagd
+- [ ] Twee-uursnameting vanaf 2026-12-10 19:06:57 UTC; Query Performance gereset, nameting volgt na 21:06:57 UTC
+- [ ] Echte ingelogde inbox-/actieproef (externe Supabase zonder beschikbare accountsessie); provider-sync wel 4/4 geslaagd
 ## Inbox leesvenster — compacte kop en Servio-balk
 - [x] Compacte kop, metaregel en smalle afbeeldingenmelding zonder overlap
 - [x] Relevante Servio-acties, inklapbare samenvatting en gegroepeerd meer-menu
