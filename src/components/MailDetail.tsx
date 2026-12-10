@@ -398,7 +398,7 @@ export function MailDetail({ mail, className, actions, connections = [], onDraft
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto w-full max-w-full px-4 py-3 sm:px-8">
             {mail.followUpPending && <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-muted/40 px-3 py-2"><p className="flex-1 text-sm font-medium">{t('mailServio.followUpPending')}</p><Button variant="outline" className="min-h-11 gap-2" onClick={() => { setComposeMode(null); setReminderCompose(true); }}><Sparkles className="h-4 w-4" />{t('mailReminders.compose')}</Button></div>}
-            {mail.snoozedUntil && <p className="mb-2 text-xs text-muted-foreground">{t('mailReminders.until', { date: received.toLocaleString(i18n.language) })}</p>}
+            {mail.snoozedUntil && <p className="mb-2 text-xs text-muted-foreground">{t('mailReminders.until', { date: new Date(mail.snoozedUntil).toLocaleString(i18n.language) })}</p>}
             {mail.labels.includes('SNOOZED') && <Badge variant="secondary" className="mb-2">{t('mailReminders.label')}</Badge>}
             {isUnhappy && <p className="mb-3 rounded-[10px] bg-destructive/5 px-3 py-2 text-sm text-destructive">{t('mailServio.sentiment')}</p>}
             <MailConversation mail={mail} />
